@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #f6f3ec; --ink: #1d1b18; --faint: #8b857a; --rule: #ddd6c8;
+    --paper: #f6f3ec; --ink: #1d1b18; --faint: #736e60; --rule: #ddd6c8;
     --serif: "EB Garamond", Garamond, Georgia, serif;
     --hot: #d4471f; --warm: #d98b2b; --cool: #6b8fa3; --you: #1d1b18;
   }
@@ -50,9 +50,8 @@
   #home nav { display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: center; }
   #setword { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: baseline; justify-content: center; }
   #setword input { width: 11em; font-size: 1.15rem; text-align: center; }
+  #setword [name=word] { width: 16em; }  /* its placeholder is the explanation */
   #setword button { white-space: nowrap; font-size: 1.15rem; border-bottom: 2px solid var(--hot); padding-bottom: 1px; }
-  #setword .why { flex-basis: 100%; text-align: center; color: var(--hot); font-style: italic; font-size: .95rem; }
-  #setword .why:empty { display: none; }
   #home nav button { font-size: 1.15rem; border-bottom: 1.5px solid currentColor; padding-bottom: 2px; }
   #home nav button, #home nav a { font-size: 1.15rem; border-bottom: 1.5px solid currentColor; padding-bottom: 2px; color: inherit; text-decoration: none; }
   #home nav .quiet { color: var(--faint); }
@@ -61,6 +60,13 @@
   #archive { max-width: 640px; margin: 0 auto; padding: 22px 16px 60px; }
   #archive .back { font: 400 1.6rem/1 var(--serif); color: inherit; text-decoration: none; }
   #archive .back i { color: var(--hot); }
+  #archive .goto { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; margin-top: 1.4rem; }
+  #archive .goto input { width: 7em; font-size: 1.05rem; }
+  #archive .goto input::-webkit-inner-spin-button, #archive .goto input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #archive .goto input { -moz-appearance: textfield; appearance: textfield; }
+  #archive .goto button { border-bottom: 2px solid var(--hot); padding-bottom: 1px; }
+  #archive .goto .why { flex-basis: 100%; color: var(--hot); font-style: italic; font-size: .95rem; }
+  #archive .goto .why:empty { display: none; }
   #archive h3 { font: 400 1.05rem var(--serif); color: var(--faint); margin: 2rem 0 .5rem; }
   #archive .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 2px 6px; }
   #archive .grid button { text-align: left; padding: .4rem .2rem; border-bottom: 1px solid var(--rule); display: grid; }
@@ -74,11 +80,12 @@
   #home .open .past { margin-top: 0; }
   #home .past a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .8rem; padding: .35rem 0; color: var(--faint); text-decoration: none; border-bottom: 1px solid var(--rule); }
   #home .past a:hover { color: var(--ink); }
-  #home .past small { margin-left: .5rem; font-size: .75rem; opacity: .75; white-space: nowrap; }
+  #home .past small { margin-left: .5rem; font-size: .75rem; white-space: nowrap; }
   #home .past .w { color: var(--hot); }
 
   /* duel */
   #duel { max-width: 980px; margin: 0 auto; padding: 18px 16px 60px; }
+  #duel > a { color: inherit; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
   header .no { color: var(--faint); text-decoration: none; border-bottom: 1px dotted var(--faint); }
   header .no:hover { color: var(--ink); }
@@ -88,7 +95,7 @@
   #pausebar { color: var(--faint); font-size: .95rem; margin-left: .5em; }
   #pausebar button { color: var(--ink); border-bottom: 1px solid currentColor; margin-left: .3em; }
   #pausebar .ask { color: var(--hot); }
-  #board.paused .side.me ol, #board.paused #guess { filter: blur(6px); pointer-events: none; }
+  #board.paused .side.me ol { filter: blur(6px); pointer-events: none; }
   .side form.slot { visibility: hidden; }
   .side form .submit { font-size: 1.05rem; border-bottom: 2px solid var(--hot); padding-bottom: 1px; }
   .side form .submit:disabled { color: var(--faint); border-color: var(--rule); cursor: default; }
@@ -102,6 +109,12 @@
   #voice .who .talking { color: var(--hot); }
   #voice .who .muted, #voice .who .off { color: var(--faint); }
   #voice .err { color: var(--hot); font-style: italic; }
+  #mic { margin-top: .3rem; color: var(--faint); font-size: .95rem; display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: center; }
+  #mic label { display: inline-flex; align-items: center; gap: .4em; }
+  #mic input { width: 7rem; margin: 0; accent-color: var(--faint); }
+  #mic .gate { position: relative; display: inline-flex; }
+  #mic .gate i { position: absolute; left: 0; bottom: -3px; height: 2px; width: 0; background: var(--rule); }
+  #mic .gate i.open { background: var(--hot); }
   #watch { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; font-size: 1.1rem; }
   #watch span { color: var(--faint); font-style: italic; }
   #watch input { width: 9em; }
@@ -115,10 +128,12 @@
   #lobby .who span.me { text-decoration: underline; text-underline-offset: 4px; }
   #lobby .who .others { display: contents; }
   #mine { display: inline-flex; align-items: baseline; gap: .3em; }
+  #mine .me, #lobby .who .others > span { overflow-wrap: anywhere; }
   #mine input { font-size: inherit; width: 8em; }
-  #mine .leavebtn { margin-left: .5em; color: var(--faint); font-size: .8em; align-self: center; }
-  #mine .leavebtn:hover { color: var(--ink); }
   #mine .joinbtn { margin-left: .5em; border-bottom: 2px solid var(--hot); padding-bottom: 1px; }
+  #mine .spectating { margin-left: .5em; color: var(--faint); font-style: italic; font-size: .8em; }
+  #mine .standbtn { margin-left: .5em; color: var(--faint); font-size: .7em; align-self: center; }
+  #mine .standbtn:hover { color: var(--ink); }
   #mine .pencil { color: var(--faint); align-self: center; display: grid; }
   #mine .pencil:hover { color: var(--ink); }
   #mine .pencil svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -127,6 +142,7 @@
   #lobby .who .away small { font-style: italic; font-size: .7em; }
   #lobby .who .ok { color: var(--hot); font-size: .8em; margin-left: .25em; }
   #lobby .who .me .ok { display: inline-block; }  /* out of the name's underline */
+  #lobby .intro { color: var(--faint); font-style: italic; margin: 0; }
   #lobby .wait { color: var(--faint); font-style: italic; margin-left: 1rem; }
   #lobby form { display: flex; gap: 1rem; align-items: baseline; }
   #go { font: 400 1.6rem var(--serif); border-bottom: 2px solid var(--hot); justify-self: start; }
@@ -148,6 +164,7 @@
   @media (max-width: 700px) {
     /* minmax(0, …): a bare 1fr would grow to its widest row and run off the screen */
     #board, #board.crowd { grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: 1.2rem; }
+    /* render() doesn't build these sides at all (its matchMedia is this same query, and .mine is its inIt): change the two together */
     #board.mine .side:not(.me), #board.mine .others { display: none; }
     /* narrower columns, so the word itself has room */
     #duel li { grid-template-columns: 1.6em minmax(0, 1fr) 3em 6.6em; gap: .5em; }
@@ -163,7 +180,8 @@
     .chip .mark, .chip .p { font-size: .78rem; color: var(--faint); }
     .chip .p .bar { display: none; }
     .chip.found .mark { color: var(--hot); }
-    #rivals .open ol { font-size: .92em; margin: .2em 0 0; }
+    /* an opened list stops at about four and a half rows and scrolls, so it can't push your guess box down behind the keyboard */
+    #rivals .open ol { font-size: .92em; margin: .2em 0 0; max-height: 9.5em; overflow-y: auto; }
     #rivals .open:not(:empty) { border-bottom: 1px solid var(--rule); }
     #rivals .open ol li:last-child { border-bottom: 0; }
   }
@@ -202,6 +220,10 @@
   #tally { margin: .3rem 0 .6rem; color: var(--faint); font-size: .95rem; display: grid; gap: .15rem; }
   #tally b { font-weight: 400; color: var(--ink); }
   #tally .lead b { color: var(--hot); }
+  #tally .more { border-bottom: 1px dotted currentColor; }
+  #tally .rounds { list-style: none; margin: .1rem 0 0; padding: 0; display: grid; gap: .1rem; }
+  #tally .rounds li { display: block; padding: 0; border: 0; }
+  #tally .rounds a { color: var(--ink); }
   #graph { margin: .3rem 0 .8rem; max-width: 40rem; color: var(--faint); font-size: .95rem; }
   #graph .opts { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.4rem; }
   #graph .key { display: inline-block; width: 22px; margin-right: .3em; }
@@ -255,6 +277,9 @@
      its first letter ("h"), the rest wrapping onto a line that's hidden. Only then is the word cut. */
   li .w:has(small) .t { flex: 0 1 auto; }
   li .w:has(small) small { flex: 1 1 0; min-width: .8em; display: inline-flex; flex-wrap: wrap; max-height: 1.3em; overflow: hidden; }
+  /* the live stream is down (a deploy restarting the server, or the network): says so until it's back */
+  #away, #oops { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top) + 2.9rem); left: 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); white-space: nowrap; margin: 0; padding: .25em .8em; background: var(--paper); color: var(--faint); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 6px 24px rgb(0 0 0 / .14); font-size: .95rem; font-style: italic; text-align: center; }
+  #oops { color: var(--hot); }
   #cut { position: fixed; z-index: 30; max-width: 90vw; padding: .25em .6em; background: var(--ink); color: var(--paper); border-radius: 4px; font-size: .9rem; pointer-events: none; }
   li .w.hidden, .chip .w.hidden { filter: blur(5px); user-select: none; color: var(--faint); }
   li .s { text-align: right; }
@@ -342,11 +367,18 @@
   #report.tight textarea { flex: 1; min-width: 0; min-height: 0; resize: none; }
   #report.tight .acts { flex-direction: column-reverse; justify-content: center; align-items: center; gap: .7rem; }
   #report.tight .said:not(:empty) { position: absolute; left: max(1rem, calc(env(safe-area-inset-left) + .3rem)); bottom: max(.7rem, calc(env(safe-area-inset-bottom) + .25rem)); margin: 0; padding: 0 .35em; background: var(--paper); font-size: .9rem; }
+  /* ~40px tap targets for the small text controls, without moving anything: the extra hit area is an invisible band above and below */
+  :is(#pausebar button, #voice button, .giveup, #share, #report h2 button, #report .acts button, li.heads .sortby) { position: relative; }
+  :is(#pausebar button, #voice button, .giveup, #share, #report h2 button, #report .acts button, li.heads .sortby)::after { content: ""; position: absolute; inset: var(--band, -8px) 0; }
+  .giveup { --band: -11px; }
+  li.heads .sortby { --band: -10px; }
+  li.heads span:first-child .sortby { min-width: 2em; }
 </style>
 </head>
 <body>
 
 <div id="top"><a href="/" class="logo" title="home" hidden>semantle <i>duel</i></a><button type="button" id="bug">feedback</button></div>
+<p id="oops" role="alert" hidden></p>
 
 <main id="home" hidden>
   <h1><span class="lead">semantle</span> <span class="roll"><span><i>duel</i></span></span></h1>
@@ -356,12 +388,13 @@
     <button data-puzzle="set" class="quiet" title="you pick the word and watch">custom</button>
     <a href="/archive" class="quiet">archive</a>
   </nav>
-  <form id="setword" hidden><input class="line" placeholder="the secret word" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"><button>make the duel</button><span class="why"></span></form>
+  <form id="setword" hidden><input class="line" name="name" placeholder="your name" maxlength="24" autocomplete="off"><input class="line" name="word" placeholder="a word for them to find; you watch" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button>make the duel</button></form>
 </main>
 
 <main id="archive" hidden>
   <a href="/" class="back">semantle <i>duel</i></a>
   <h3 class="for" hidden>pick a puzzle for the rematch</h3>
+  <form class="goto" novalidate><input class="line num" type="number" inputmode="numeric" min="1" step="1" placeholder="go to #" aria-label="puzzle number"><button>go</button><span class="why"></span></form>
   <div class="months"></div>
 </main>
 
@@ -374,13 +407,19 @@
     <button id="share" title="copy link">copy link</button>
   </header>
   <div id="voice" hidden></div>
-  <form id="watch" hidden><span>you’re watching.</span><input class="line" id="latename" placeholder="your name" maxlength="24" autocomplete="off"><button class="go">join in</button></form>
+  <p id="away" role="status" hidden>server updating…</p>
+  <div id="mic" hidden>
+    <label title="how loud your mic goes out">sensitivity <input type="range" id="micgain" min="-12" max="12" step="1"></label>
+    <label title="below this level nothing goes out: room noise and breathing stay here">floor <span class="gate"><input type="range" id="micfloor" min="-70" max="-20" step="1"><i></i></span></label>
+  </div>
+  <form id="watch" hidden><span>you’re watching.</span><input class="line" id="latename" placeholder="your name" maxlength="24" autocomplete="off"><button class="go">sit in</button></form>
   <div id="banner" hidden></div>
   <nav id="after" hidden></nav>
   <div id="tally" hidden></div>
   <div id="graph" hidden></div>
   <section id="lobby" hidden>
-    <div class="who"><span id="mine"><form id="nameform"><input class="line" id="name" placeholder="your name" maxlength="24" autocomplete="off"></form><span class="me"></span><button type="button" class="pencil" title="change your name" aria-label="change your name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button><button type="button" class="joinbtn">join</button><button type="button" class="leavebtn">leave</button></span><span class="others"></span></div>
+    <p class="intro"></p>
+    <div class="who"><span id="mine"><form id="nameform"><input class="line" id="name" placeholder="your name" maxlength="24" autocomplete="off"></form><span class="me"></span><button type="button" class="pencil" title="change your name" aria-label="change your name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button><button type="button" class="standbtn">stand up</button><span class="spectating">spectating</span><button type="button" class="joinbtn">sit</button></span><span class="others"></span></div>
     <div class="mode"></div>
     <div><button id="go" disabled>ready</button><span class="wait"></span></div>
   </section>
@@ -408,17 +447,32 @@ const store = {
 };
 // History from before the 2026-11-21 clear-out points at rounds that no longer exist: forget it.
 try { localStorage.removeItem("sd-duels"); localStorage.removeItem("sd-made"); } catch {}
-const me = store.get("sd-player") || (() => { const id = crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("sd-player", id); return id; })();
+const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const kept = (k, make) => store.get(k) || (() => { const v = make(); store.set(k, v); return v; })();
+const me = kept("sd-player", () => crypto.randomUUID?.() ?? hex());
+const myKey = kept("sd-key", hex);  // private, unlike `me`: what lets the server know a request is really from us
 const path = location.pathname.split("/").filter(Boolean);
+const pinned = new URLSearchParams(location.search).has("round");  // a duel page opened with ?round: just that round
 
 // Never throws: a dropped or stalled request comes back as { ok: false } after 15s at most.
 async function post(url, data) {
   try {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data), signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-player-key": myKey }, body: JSON.stringify(data), signal: AbortSignal.timeout(15_000) });
     return { ok: res.ok, ...(await res.json().catch(() => ({}))) };
   } catch {
     return { ok: false, error: "didn’t reach the server" };
   }
+}
+
+// Why a tap didn't take, for a few seconds, up top.
+let oopsHide = null;
+function oops(error) {
+  const o = $("#oops");
+  if (!$("#away").hidden) return;  // "server updating…" already says why, in the same spot
+  o.textContent = error ?? "try again";
+  o.hidden = false;
+  clearTimeout(oopsHide);
+  oopsHide = setTimeout(() => (o.hidden = true), 3_000);
 }
 
 /* ---------- past duels (this browser only) ---------- */
@@ -431,6 +485,7 @@ function standings(v) {
   return v.players.filter((p) => p.finish).sort((a, b) => (b.finish.found - a.finish.found) || (a.finish.at - b.finish.at));
 }
 
+let remembered = null;  // the entry last saved, less its time: an update that changes none of it isn't saved again
 function remember(v) {
   const mine = v.players.find((p) => p.id === me);
   if (!mine) return;
@@ -440,10 +495,12 @@ function remember(v) {
     found: mine.finish?.found ?? null,
     place: v.status === "over" && !v.collab && mine.finish?.found ? standings(v).indexOf(mine) + 1 : null,  // co-op has no places, so no wins
     secret: v.secret, time: mine.finish?.time ?? null,
-    start: v.startsAt,  // when the round began (at is just when this page last saw it)
-    at: Date.now(),
+    start: v.startsAt,  // when the round began (at is just when this page last saw it change)
   };
-  const list = [entry, ...pastDuels().filter((d) => d.id !== v.id)].slice(0, 200);
+  const sig = JSON.stringify(entry);
+  if (sig === remembered) return;
+  remembered = sig;
+  const list = [{ ...entry, at: Date.now() }, ...pastDuels().filter((d) => d.id !== v.id)].slice(0, 200);
   store.set("sd-history", JSON.stringify(list));
 }
 
@@ -451,6 +508,7 @@ function remember(v) {
 function myRooms() {
   const by = new Map();
   for (const d of pastDuels()) {
+    if (d.gone) continue;  // the server cleared it out: not listed, not fetched again
     const room = d.room ?? d.id;
     if (!by.has(room)) by.set(room, { room, others: new Set(), rounds: [], at: 0 });
     const r = by.get(room);
@@ -458,7 +516,8 @@ function myRooms() {
     r.at = Math.max(r.at, d.at);
     if (d.status !== "lobby") r.rounds.push(d);  // a round that never started isn't history
   }
-  for (const r of by.values()) r.rounds.sort((a, b) => b.at - a.at);
+  // by when each began, not when this browser last saw it: looking back at an earlier round doesn't make it the latest
+  for (const r of by.values()) r.rounds.sort((a, b) => (b.start ?? b.at) - (a.start ?? a.at));
   return [...by.values()].sort((a, b) => b.at - a.at);
 }
 
@@ -468,13 +527,18 @@ async function roomsNow() {
   const rooms = myRooms().slice(0, 40);
   const heads = await Promise.all(rooms.map((r) =>
     fetch(`/d/${r.room}/head?player=${encodeURIComponent(me)}`).then((x) => x.json()).catch(() => null)));
+  // rooms the server has cleared out: mark them gone (not on network errors, which give no answer). The entries
+  // stay, since they're also what this browser has played (random-draw avoid list, archive marks, "(played)")
+  const gone = new Set(rooms.filter((r, i) => heads[i]?.error === "no such duel").map((r) => r.room));
+  if (gone.size) store.set("sd-history", JSON.stringify(pastDuels().map((d) => gone.has(d.room ?? d.id) ? { ...d, gone: true } : d)));
   const merged = new Map();  // head's room (or the room itself) -> room
   rooms.forEach((r, i) => {
+    if (gone.has(r.room)) return;
     const h = heads[i]?.id ? heads[i] : null, key = h?.room ?? h?.id ?? r.room;
     const m = merged.get(key);
     if (!m) return merged.set(key, { ...r, room: h?.room ?? r.room, others: new Set(r.others), h });
     r.others.forEach((n) => m.others.add(n));
-    m.rounds = [...m.rounds, ...r.rounds].sort((a, b) => b.at - a.at);
+    m.rounds = [...m.rounds, ...r.rounds].sort((a, b) => (b.start ?? b.at) - (a.start ?? a.at));
     m.at = Math.max(m.at, r.at);
   });
   return [...merged.values()].sort((a, b) => b.at - a.at);
@@ -500,7 +564,7 @@ function pastList(rooms) {
         el("span", { class: "num" }, `${n} ${n === 1 ? "round" : "rounds"}${wins ? ` · ${wins} won` : ""}`),
         el("span", { class: d.place === 1 ? "w" : "" },
           d.found === true ? `${d.place ? ordinal(d.place) : "found"} · ${d.secret}`
-          : d.found === false ? `gave up · ${d.secret}` : "in progress"),
+          : d.found === false ? `gave up${d.secret ? ` · ${d.secret}` : ""}` : "in progress"),
       ),
     );
   }));
@@ -531,7 +595,7 @@ function openList(rooms) {
   ))));
 }
 
-const VOICE_INTO = "sd-voice-into";  // sessionStorage: "<duel id>|<when>": this tab was in voice, heading into (or reloading) that duel
+const VOICE_INTO = "sd-voice-into";  // sessionStorage: "<duel id>|<when>": this tab was in voice in that duel when its page went (a reload)
 
 // Propose a rematch of a finished duel on this puzzle; whoever asks first sets it, and it's made once every player
 // has said yes. Nobody is moved off the finished round: returns its view, with the proposal in it (someone else's,
@@ -539,19 +603,15 @@ const VOICE_INTO = "sd-voice-into";  // sessionStorage: "<duel id>|<when>": this
 async function rematch(id, puzzle, button, mode, collab) {
   button.disabled = true;
   const r = await post(`/d/${id}/rematch`, { player: me, puzzle, mode, collab, avoid: mode === "random" ? playedWords() : undefined });
-  if (!r.view) button.disabled = false;
+  if (!r.view) { button.disabled = false; oops(r.error); }
   return r.view;
 }
 
-// Rooms this browser made: opening one joins you, as does opening a room you've played in (but no other).
-const made = () => { try { return JSON.parse(store.get("sd-rooms-made")) || []; } catch { return []; } };
-
 async function newDuel(puzzle, button, extra = {}) {
   button.disabled = true;
-  const r = await post("/duels", { puzzle, ...extra });
-  if (r.id) store.set("sd-rooms-made", JSON.stringify([r.id, ...made()].slice(0, 50)));
-  if (r.id) location.href = `/d/${r.id}`; else button.disabled = false;
-  return r;
+  const r = await post("/duels", { puzzle, player: me, ...extra });  // who made it: the invite line names them
+  if (r.id) location.href = `/d/${r.id}`;
+  else { button.disabled = false; oops(r.error); }
 }
 
 /* ---------- title ---------- */
@@ -769,22 +829,31 @@ let currentView = null;  // the duel on screen, if any
 // ICE candidates go up as POST /signal and come down the event stream (`event: signal`), the sender
 // stamped by the server. Of two players the one with the smaller id makes the offer, so offers never cross.
 // STUN only: two players both behind strict NATs won't hear each other (that would need a TURN relay).
+// What we send goes through this device's mic settings first: a sensitivity (a gain, in dB) and a floor
+// (a noise gate: below that level, in dBFS, nothing goes out), both remembered here. Without Web Audio
+// (or until its context may run) the raw mic goes out instead.
+const MIC_FLOOR_OFF = -70;  // the floor slider's bottom: no gate
 const ICE_SERVERS = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
 
-function voiceChat(base, changed) {
-  const st = { status: "off", muted: false, error: null, speaking: new Set(), links: new Map() };
+function voiceChat(base, changed) {  // base(): the round's API path, which changes when the page moves on to a rematch
+  const num = (k, d) => { const n = Number(store.get(k) ?? d); return Number.isFinite(n) ? n : d; };
+  const st = { status: "off", muted: false, error: null, speaking: new Set(), links: new Map(),
+    gain: num("sd-mic-gain", 0), floor: num("sd-mic-floor", MIC_FLOOR_OFF), tunable: false };
   const peers = new Map();  // id -> { pc, audio, queued }
   const meters = new Map(); // id -> { node, source }
   let mic = null, ctx = null, timer = null, asks = 0;
-  const signal = (to, data) => post(`${base}/signal`, { player: me, to, data: JSON.stringify(data) });
-  const tell = () => post(`${base}/voice`, { player: me, on: st.status === "on", muted: st.muted });
+  let out = null, boost = null, gate = null, gating = null;  // what we send, and the gain and gate on its way
+  const api = { state: st, join, leave, setMuted, setGain, setFloor, sync, onSignal, level: null };
+  const tracks = () => [...mic?.getAudioTracks() ?? [], ...out?.getAudioTracks() ?? []];
+  const signal = (to, data) => post(`${base()}/signal`, { player: me, to, data: JSON.stringify(data) });
+  const tell = () => post(`${base()}/voice`, { player: me, on: st.status === "on", muted: st.muted });
 
   async function join() {
     if (st.status !== "off") return;
     st.status = "asking"; st.error = null; changed();
     const ask = ++asks;
     let made = null;
-    try { made = new AudioContext(); } catch {}  // made inside the click, so audio may play; only for who's speaking
+    try { made = new AudioContext(); } catch {}  // made inside the click, so it may run: the mic's settings and who's speaking go through it
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -794,9 +863,9 @@ function voiceChat(base, changed) {
       return;
     }
     if (ask !== asks || st.status !== "asking") { for (const t of stream.getTracks()) t.stop(); made?.close(); return; }
-    mic = stream; ctx = made; ctx?.resume();
-    for (const t of mic.getAudioTracks()) t.enabled = !st.muted;
-    meter(me, mic);
+    mic = stream; ctx = made;
+    if (ctx) tune();
+    for (const t of tracks()) t.enabled = !st.muted;
     timer = setInterval(measure, 120);
     st.status = "on"; changed();
     const r = await tell();
@@ -807,9 +876,9 @@ function voiceChat(base, changed) {
     if (st.status === "off") return;
     asks++;
     for (const id of [...peers.keys()]) close(id);
-    for (const t of mic?.getTracks() ?? []) t.stop();
-    mic = null;
-    clearInterval(timer);
+    for (const t of tracks()) t.stop();
+    mic = out = boost = gate = null; st.tunable = false;
+    clearInterval(timer); clearInterval(gating);
     for (const m of meters.values()) m.source.disconnect();
     meters.clear();
     ctx?.close(); ctx = null;
@@ -820,7 +889,7 @@ function voiceChat(base, changed) {
 
   function setMuted(muted) {
     st.muted = muted;
-    for (const t of mic?.getAudioTracks() ?? []) t.enabled = !muted;
+    for (const t of tracks()) t.enabled = !muted;
     changed();
     if (st.status === "on") tell();
   }
@@ -854,7 +923,8 @@ function voiceChat(base, changed) {
     audio.autoplay = true;
     const peer = { pc, audio, queued: [] };
     peers.set(id, peer);
-    for (const t of mic?.getAudioTracks() ?? []) pc.addTrack(t, mic);
+    const s = sent();
+    for (const t of s?.getAudioTracks() ?? []) pc.addTrack(t, s);
     pc.onicecandidate = (e) => e.candidate && signal(id, { ice: e.candidate.toJSON() });
     pc.ontrack = (e) => {
       const stream = e.streams[0] ?? new MediaStream([e.track]);
@@ -931,8 +1001,55 @@ function voiceChat(base, changed) {
     if ([...now].sort().join() !== [...st.speaking].sort().join()) { st.speaking = now; changed(); }
   }
 
+  // mic -> sensitivity -> gate -> what we send. The gate opens as soon as the level (after the sensitivity)
+  // is over the floor and closes once it has been under it for a moment, so words aren't clipped.
+  function tune() {
+    const source = ctx.createMediaStreamSource(mic), level = ctx.createAnalyser(), dest = ctx.createMediaStreamDestination();
+    boost = ctx.createGain(); gate = ctx.createGain();
+    boost.gain.value = 10 ** (st.gain / 20);
+    source.connect(boost).connect(gate).connect(dest);
+    level.fftSize = 1024;
+    boost.connect(level);
+    out = dest.stream;
+    const heard = ctx.createAnalyser();  // our own "talking" light shows what the others get
+    heard.fftSize = 512;
+    gate.connect(heard);
+    meters.set(me, { node: heard, source: gate });
+    st.tunable = true;
+    const samples = new Float32Array(level.fftSize);
+    let open = true, until = 0;
+    gating = setInterval(() => {
+      level.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const x of samples) sum += x * x;
+      const db = 10 * Math.log10(sum / samples.length || 1e-12), now = performance.now();
+      if (st.floor <= MIC_FLOOR_OFF || db > st.floor) until = now + 400;
+      if (open !== now < until) {
+        open = !open;
+        gate.gain.setTargetAtTime(open ? 1 : 0, ctx.currentTime, open ? 0.005 : 0.05);
+      }
+      api.level?.(db, open);
+    }, 20);
+    // A context made without a click (rejoining after a reload) may not run until the next tap: until it
+    // does, the raw mic goes out, then what it makes.
+    ctx.onstatechange = () => {
+      const t = out?.getAudioTracks()[0];
+      if (ctx?.state !== "running" || !t) return;
+      for (const { pc } of peers.values()) for (const s of pc.getSenders()) if (s.track && s.track !== t) s.replaceTrack(t).catch(() => {});
+    };
+    ctx.resume().catch(() => {});
+    if (ctx.state !== "running") document.addEventListener("pointerdown", () => ctx?.resume().catch(() => {}), { once: true });
+  }
+  const sent = () => (out && ctx?.state === "running" ? out : mic);
+
+  function setGain(db) {
+    st.gain = db; store.set("sd-mic-gain", db);
+    boost?.gain.setTargetAtTime(10 ** (db / 20), ctx.currentTime, 0.02);
+  }
+  function setFloor(db) { st.floor = db; store.set("sd-mic-floor", db); }
+
   addEventListener("pagehide", () => leave());
-  return { state: st, join, leave, setMuted, sync, onSignal };
+  return api;
 }
 
 /* ---------- pages ---------- */
@@ -953,18 +1070,18 @@ else {
   }).catch(() => {});
   for (const b of document.querySelectorAll("#home nav button")) {
     const kind = b.dataset.puzzle;
-    if (kind === "set") b.onclick = () => { $("#setword").hidden = false; $("#setword input").focus(); };
+    if (kind === "set") b.onclick = () => { $("#setword").hidden = false; $("#setword [name=word]").focus(); };
     else if (kind === "random") b.onclick = () => newDuel(undefined, b, { mode: "random", avoid: playedWords() });
     else b.onclick = () => newDuel(undefined, b);
   }
   // set a word: you make the duel and watch it, seeing every word
-  $("#setword").onsubmit = async (e) => {
+  $("#setword [name=name]").value = store.get("sd-name") ?? "";
+  $("#setword").onsubmit = (e) => {
     e.preventDefault();
-    const word = $("#setword input").value.trim();
+    const word = $("#setword [name=word]").value.trim(), name = $("#setword [name=name]").value.trim();
     if (!word) return;
-    $("#setword .why").textContent = "";
-    const r = await newDuel(undefined, $("#setword button"), { word, player: me, name: store.get("sd-name") ?? "" });
-    if (!r.id) $("#setword .why").textContent = r.error ?? "try again";
+    if (name) store.set("sd-name", name);
+    newDuel(undefined, $("#setword button"), { word, name });
   };
 }
 
@@ -979,7 +1096,28 @@ async function archivePage() {
   const rematchOf = new URLSearchParams(location.search).get("rematch");
   const collabNext = new URLSearchParams(location.search).get("collab");  // as chosen on the rematch panel
   $("#archive .for").hidden = !rematchOf;
-  const { number: today } = await (await fetch("/today")).json();
+  const todayP = fetch("/today").then((r) => r.json()).then((j) => j.number);
+  // a rematch proposed: back to the finished round to wait for the others (or on into the rematch, should it already be made)
+  const open = (n, b) => rematchOf ? rematch(rematchOf, n, b, undefined, collabNext === null ? undefined : collabNext === "1").then((v) => v && (location.href = `/d/${rematchOf}`)) : newDuel(n, b);
+  // attached before /today answers, so an early submit waits for it rather than natively reloading the page
+  $("#archive .goto").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $("#archive .goto button"), why = $("#archive .goto .why");
+    if (b.disabled) return;  // a submit is already waiting on /today, or the duel is starting
+    b.disabled = true;
+    let today;
+    try { today = await todayP; }
+    catch { why.textContent = "couldn’t load the archive, try again"; b.disabled = false; return; }
+    const n = Number($("#archive .goto input").value);
+    const ok = Number.isInteger(n) && n >= 1 && n <= today;
+    why.textContent = ok ? "" : `pick a number from 1 to ${today}`;
+    if (ok) open(n, b); else b.disabled = false;
+  };
+  // back to a page restored from the back/forward cache: the go button was left disabled by the pick that left it
+  addEventListener("pageshow", (e) => { if (e.persisted) $("#archive .goto button").disabled = false; });
+  let today;
+  try { today = await todayP; }
+  catch { $("#archive .months").textContent = "couldn’t load the archive: reload to try again"; return; }
   const played = new Set(pastDuels().map((d) => d.number));
   const dateOf = (n) => new Date(Date.UTC(2022, 0, 29 + n - 1));
   const months = new Map();
@@ -990,40 +1128,49 @@ async function archivePage() {
     const b = el("button", { class: played.has(n) ? "played" : "", title: played.has(n) ? "played" : "" },
       el("b", { class: "num" }, `#${n}`),
       el("small", {}, d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })));
-    // a rematch proposed: back to the finished round to wait for the others (just that one, should it already be made)
-    b.onclick = () => (rematchOf ? rematch(rematchOf, n, b, undefined, collabNext === null ? undefined : collabNext === "1").then((v) => v && (location.href = `/d/${rematchOf}?round`)) : newDuel(n, b));
+    b.onclick = () => open(n, b);
     months.get(key).push(b);
   }
   $("#archive .months").replaceChildren(...[...months].flatMap(([m, bs]) => [el("h3", {}, m), el("div", { class: "grid" }, ...bs)]));
 }
 
 /* ---------- duel ---------- */
-// /d/<room> opens the room's latest round (unless you're still racing an earlier one); ?round opens just that one.
+// /d/<room> opens the room's latest round (unless you're still racing an earlier one); ?round opens just that one,
+// and stays on it once its rematch is made, with a link on to it. (pinned is set up top: the pages open before here)
 async function openDuel(code) {
   let id = code;
-  if (!new URLSearchParams(location.search).has("round")) {
-    try { id = (await (await fetch(`/d/${code}/head?player=${encodeURIComponent(me)}`)).json()).id ?? code; } catch {}
-  }
+  try {
+    const r = await fetch(`/d/${code}/head?player=${encodeURIComponent(me)}`);
+    if (r.status === 404) {  // mistyped, or gone from the volume
+      $("#duel").replaceChildren(el("p", {}, "no such duel. it may have expired."), el("a", { href: "/" }, "home"));
+      $("#duel").hidden = false;
+      return;
+    }
+    if (!pinned) id = (await r.json()).id ?? code;
+  } catch {}
   duelPage(id);
 }
 
 function duelPage(id) {
   $("#duel").hidden = false;
-  const base = `/d/${id}`;
-  let view = null, skew = 0, seen = null, draft = "", pending = [];  // pending: my guesses sent but not yet scored
+  let base = `/d/${id}`;  // (both change when the page moves on to a rematch: see into)
+  let view = null, skew = 0, seen = null, pending = [];  // pending: my guesses sent but not yet scored
    // seen: guesses already drawn, so only new ones flash
   let sort = { by: "score", dir: -1 };  // the lists' order: a column of SORTS, and which way (-1: high to low). Best first to start
   let recall = null, flashRecall = false;  // a word I'd already guessed: shown up top again, like Semantle does
-  let note = null;  // {word, msg}: why my last word didn't count
+  let notes = [];  // [{word, msg, at}]: why my recent words didn't count (one with no `at`, a failed hint or give-up vote, goes on the next send)
   let picking = false, today = null;  // rematch: choosing a puzzle
   let nextCollab = null;  // rematch: compete or collab, if changed from this round's
   let openRival = null;  // on a phone, whose list is open under the strip
+  let modeChanged = false;  // lobby: a compete/co-op switch cleared my ready, until I ready again
   fetch("/today").then((r) => r.json()).then((t) => { today = t.number; if (view) render(); }).catch(() => {});
 
   const join = (name) => post(`${base}/join`, { player: me, name });
+  const act = (r) => (r.view ? apply(r.view) : oops(r.error));  // a tap's reply: its view, or why it didn't take
   const savedName = store.get("sd-name");
-  // Joined on the first view: in the lobby, or to refresh your name if you're already in. Mid-game you start out watching.
+  // Sat down on the first view: in the lobby, or to refresh your name if you're already in. Mid-game you start out watching.
   let greeted = false;
+  let stood = false;  // stood up to watch: from then on only "sit" (or Enter in the name box) sits you
   if (savedName) { $("#name").value = savedName; $("#latename").value = savedName; }
   $("#watch").onsubmit = async (e) => {
     e.preventDefault();
@@ -1031,8 +1178,7 @@ function duelPage(id) {
     if (!name) return $("#latename").focus();
     store.set("sd-name", name);
     $("#name").value = name;
-    const r = await join(name);
-    if (r.view) apply(r.view);
+    act(await join(name));
   };
   // your name in the lobby list is its own input: shown, with a pencil, or being edited
   let editing = !savedName;
@@ -1044,26 +1190,39 @@ function duelPage(id) {
   $("#mine .pencil").onclick = () => { editing = true; showMine(); $("#name").focus(); $("#name").select(); };
 
   const inNow = () => !!view?.players.some((p) => p.id === me);
-  let blurred = false;  // a submit from leaving the box only keeps the name; Enter (or "join") also joins
+  let blurred = false;  // having stood up, a submit from leaving the box only keeps the name; Enter (or "sit") also sits
   $("#nameform").onsubmit = (e) => {
     e.preventDefault();
     const name = $("#name").value.trim();
     if (!name) { const was = store.get("sd-name"); if (!was) return; $("#name").value = was; }
-    else { store.set("sd-name", name); if (inNow() || !blurred) join(name).then((r) => r.view && apply(r.view)); }
+    else { store.set("sd-name", name); if (inNow() ? name !== view.players.find((p) => p.id === me).name : !blurred || !stood) join(name).then(act); }
     editing = false; showMine();
     if (view) render();
   };
-  $("#name").onblur = () => { blurred = true; $("#nameform").requestSubmit(); blurred = false; };
+  // (not when the code closed the box itself, as sit and stand up do: that blur comes after and would undo them)
+  $("#name").onblur = () => { if (!editing) return; blurred = true; $("#nameform").requestSubmit(); blurred = false; };
   $("#mine .joinbtn").onclick = () => {
     const name = $("#name").value.trim() || store.get("sd-name");
     if (!name) { editing = true; showMine(); return $("#name").focus(); }
     store.set("sd-name", name);
-    join(name).then((r) => r.view && apply(r.view));
+    editing = false; showMine();
+    join(name).then(act);
   };
-  $("#mine .leavebtn").onclick = () => {
-    clearTimeout(naming);  // a name still on its way up would put you back in
-    voice.leave();  // voice is for the players: out of it too, or your mic stays open with its bar hidden
-    post(`${base}/leave`, { player: me }).then((r) => r.view && apply(r.view));
+  // Tapping these mustn't blur the name box: its submit swaps the box out and the button moves from under the finger.
+  $("#mine .joinbtn").onpointerdown = $("#mine .standbtn").onpointerdown = (e) => e.preventDefault();
+  // Standing up is leaving the lobby to watch. Out of voice too: it's for the players, and its bar goes with your seat.
+  $("#mine .standbtn").onclick = () => {
+    stood = true;
+    clearTimeout(naming);  // a rename still on its way would sit you back down
+    // like sit, standing up closes the name box; a name typed into it is kept for when you sit again
+    const typed = $("#name").value.trim();
+    if (typed) store.set("sd-name", typed);
+    editing = !(typed || store.get("sd-name")); showMine();  // with no name yet, the box stays open
+    post(`${base}/leave`, { player: me }).then((r) => {
+      if (!r.view) return oops(r.error);
+      if (!r.view.players.some((p) => p.id === me)) voice.leave();  // (not if the round began first: then you're still in it)
+      apply(r.view);
+    });
   };
   // Your name in the list follows the box as you type; everyone else sees it once you pause.
   let naming = null;
@@ -1075,40 +1234,76 @@ function duelPage(id) {
   };
   $("#go").onclick = () => {
     const mine = view?.players.find((p) => p.id === me);
-    if (mine) post(`${base}/ready`, { player: me, ready: !mine.ready }).then((r) => r.view && apply(r.view));
+    if (mine) post(`${base}/ready`, { player: me, ready: !mine.ready }).then(act);
   };
+  const shares = () => navigator.share && matchMedia("(hover: none)").matches;
+  const shareLabel = () => { const b = $("#share"); b.textContent = b.title = shares() ? "invite" : "copy link"; };
+  shareLabel();
   $("#share").onclick = async () => {
     const link = `${location.origin}/d/${view?.room ?? id}`;  // the room's link, whichever round this is
+    if (shares()) {  // phones: the share sheet beats pasting
+      try { return await navigator.share({ url: link }); }
+      catch (e) { if (e.name === "AbortError") return; }  // closed the sheet; anything else falls through to copying
+    }
     try { await navigator.clipboard.writeText(link); $("#share").textContent = "copied"; }
     catch { $("#share").textContent = link; }
-    setTimeout(() => ($("#share").textContent = "copy link"), 1600);
+    setTimeout(shareLabel, 1600);
   };
 
   // Live updates. Phones drop these streams silently (sleep, network switch), so the
-  // server pings every 15s and we reconnect when it's gone quiet.
-  let es = null, heard = 0;
+  // server pings every 15s and we reconnect when it's gone quiet. A stream down for more than a blip
+  // (a deploy restarts the server) shows #away until one opens again, then reloads the page. Only for a duel we've seen:
+  // a link to no duel never opens a stream, and that's not the server updating.
+  let es = null, heard = 0, started = 0, away = null;
   const connect = () => {
     es?.close();
-    heard = Date.now();
-    es = new EventSource(`${base}/events?player=${encodeURIComponent(me)}`);
+    heard = started = Date.now();
+    es = new EventSource(`${base}/events?player=${encodeURIComponent(me)}&key=${myKey}`);
+    es.onopen = () => { clearTimeout(away); away = null; if (!$("#away").hidden) location.reload(); };  // after a real outage: reload for the deploy's new client code (voice carries over via pagehide)
+    es.onerror = () => { if (view && !away) away = setTimeout(() => { $("#away").hidden = false; $("#oops").hidden = true; }, 2_000); };
     es.onmessage = (e) => { heard = Date.now(); apply(JSON.parse(e.data)); };
     es.addEventListener("ping", () => (heard = Date.now()));
     es.addEventListener("signal", (e) => { heard = Date.now(); const m = JSON.parse(e.data); voice.onSignal(m.from, m.data); });
   };
-  // In voice when the page goes (a reload, or into a rematch): the next page here joins voice by itself,
-  // if it comes within 30s. Registered before the voice chat's own pagehide, which leaves voice.
-  const carry = (into) => { try { if (voice.state.status === "on") sessionStorage.setItem(VOICE_INTO, `${into}|${Date.now()}`); } catch {} };
+  // In voice when the page goes (a reload, or from a ?round page on to its rematch): the next page here joins voice
+  // by itself, if it comes within 30s. Registered before the voice chat's own pagehide, which leaves voice.
+  const carry = (to) => { try { if (voice.state.status === "on") sessionStorage.setItem(VOICE_INTO, `${to}|${Date.now()}`); } catch {} };
   addEventListener("pagehide", () => { try { if (!sessionStorage.getItem(VOICE_INTO)) carry(id); } catch {} });
-  const voice = voiceChat(base, () => view && voiceBar(view));
+  const voice = voiceChat(() => base, () => view && voiceBar(view));
+  // the mic settings sit outside the voice bar, which is redrawn while people talk: dragging survives that
+  let micOpen = false;
+  const micGain = $("#micgain"), micFloor = $("#micfloor"), micLevel = $("#mic .gate i");
+  micGain.value = voice.state.gain; micFloor.value = voice.state.floor;
+  micGain.oninput = () => voice.setGain(Number(micGain.value));
+  micFloor.oninput = () => voice.setFloor(Number(micFloor.value));
+  voice.level = (db, open) => {  // how loud you are now, on the floor slider's scale; lit while it goes out
+    if ($("#mic").hidden) return;
+    micLevel.style.width = `${Math.max(0, Math.min(1, (db - MIC_FLOOR_OFF) / (Number(micFloor.max) - MIC_FLOOR_OFF))) * 100}%`;
+    micLevel.classList.toggle("open", open && db > MIC_FLOOR_OFF);
+  };
   let rejoinVoice = false;  // join once we're a player here
   try {
-    const [into, at] = (sessionStorage.getItem(VOICE_INTO) ?? "").split("|");
-    rejoinVoice = into === id && Date.now() - Number(at) < 30_000;
+    const [to, at] = (sessionStorage.getItem(VOICE_INTO) ?? "").split("|");
+    rejoinVoice = to === id && Date.now() - Number(at) < 30_000;
     sessionStorage.removeItem(VOICE_INTO);
   } catch {}
   connect();
-  setInterval(() => Date.now() - heard > 40_000 && connect(), 5_000);
-  document.addEventListener("visibilitychange", () => !document.hidden && Date.now() - heard > 20_000 && connect());
+  // (a stream the browser gave up on, say on a 502 mid-deploy, is retried here too)
+  setInterval(() => (es.readyState === EventSource.CLOSED || Date.now() - heard > 40_000) && connect(), 5_000);
+  // back on the page: a phone may have dropped the stream while we were away, so don't wait for the watchdog
+  // (past 16s quiet, a ping is missing). A stream that died silently still reads as open, so if it looks fine,
+  // check again once the next ping is due. A connect started in the last 3s is left to finish (a back/forward-cache
+  // restore fires both events; a tab opened in the background may still be waiting on its first connect).
+  // A page back from the back/forward cache always reconnects.
+  let recheck = null;
+  const fresh = () => Date.now() - started < 3_000;
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(recheck);
+    if (document.hidden) return;
+    if ((es.readyState !== EventSource.OPEN && !fresh()) || Date.now() - heard > 16_000) return connect();
+    recheck = setTimeout(() => !document.hidden && es.readyState === EventSource.OPEN && Date.now() - heard > 16_000 && connect(), 16_500 - (Date.now() - heard));
+  });
+  addEventListener("pageshow", (e) => e.persisted && !fresh() && connect());
 
   // tell the server we're still here (even from a background tab), so it can stop the
   // clock once everyone racing has actually disconnected
@@ -1118,9 +1313,16 @@ function duelPage(id) {
   document.addEventListener("visibilitychange", here);
 
   function apply(v) {
-    if (view && v.now < view.now) return;  // an older snapshot arriving late
+    if (v.id !== id || (view && v.now < view.now)) return;  // a round this page has moved on from, or an older snapshot arriving late
+    const prev = view;
     view = currentView = v;
     skew = view.now - Date.now();
+    // a mode switch clears everyone's ready: say so to whoever had it (until they ready again)
+    const was = prev?.players.find((p) => p.id === me);
+    if (was?.ready && !!prev.collab !== !!v.collab) modeChanged = true;
+    const seat = v.players.find((p) => p.id === me);
+    if (!seat || seat.ready) modeChanged = false;  // readied again, or stood up: a fresh seat has nothing to explain
+    if (v.next && !racing() && !pinned) return into(v.next);  // the rematch is made: on into it (a ?round page links to it)
     voice.sync(v.voice);
     if (rejoinVoice && v.players.some((p) => p.id === me)) { rejoinVoice = false; voice.join(); }
     // The same news often comes twice (the reply to a guess, then the event stream): redraw once, so a
@@ -1132,6 +1334,22 @@ function duelPage(id) {
     render();
   }
   let drawn = null;  // what was last drawn, less the clock
+
+  // Into the rematch's lobby, on this page: the finished round's state goes, as on a page opened afresh, and the
+  // stream moves to the new round. Voice stays on: its first view there finds us missing and says we're in again.
+  function into(next) {
+    history.replaceState(null, "", `/d/${view.room}`);
+    id = next; base = `/d/${id}`;
+    view = currentView = null; drawn = null; greeted = false; stood = false;
+    seen = null; input.value = ""; held = null; pending = []; recall = null; flashRecall = false; notes = [];
+    picking = false; nextCollab = null; openRival = null; modeChanged = false;
+    editing = !store.get("sd-name"); showMine();
+    chart = { open: false, x: "t", y: "best", hide: new Set(), picking: false };
+    hideCut();
+    $("#board").replaceChildren();
+    for (const s of ["#board", "#rivals", "#banner", "#after", "#graph"]) $(s).hidden = true;  // till the new round's first view
+    connect();
+  }
 
   setInterval(tick, 250);
 
@@ -1145,16 +1363,20 @@ function duelPage(id) {
     if (view.status === "countdown" && now >= view.startsAt) { view.status = "playing"; render(); }
   }
 
+  const narrow = matchMedia("(max-width: 700px)");  // the CSS's phone layout: rotating or resizing redraws
+  narrow.addEventListener("change", () => view && render());
   function render() {
     const v = view;
     if (!greeted) {
       greeted = true;
-      // already in it, or a lobby of a room you made or have played in: in you go. Anywhere else, "join".
-      const known = made().includes(v.room) || myRooms().some((r) => r.room === v.room);
-      if (savedName && v.setter?.id !== me && (v.players.some((p) => p.id === me) || (v.status === "lobby" && known))) join(savedName);
+      // already in it (your name refreshed), or a lobby with a seat: in you go, named or not (a first visit names
+      // itself in the box, and can't ready until it does). Mid-game, "sit in".
+      const inIt = v.players.some((p) => p.id === me);
+      const name = store.get("sd-name");  // (as it is now: it may have been given on this page, a round ago)
+      if (!v.setter?.you && (inIt ? name : v.status === "lobby" && v.players.length < v.max)) join(name ?? "");
     }
     remember(v);
-    const setting = v.setter?.id === me;  // you set the word: you watch, seeing every word
+    const setting = !!v.setter?.you;  // you set the word: you watch, seeing every word
     // which word: Semantle's puzzle (linked), one somebody set, or a random draw, which says only that until
     // the word is out (then, if it was one of Semantle's, its number and link)
     const numbered = v.number && (v.mode !== "random" || v.secret);
@@ -1175,23 +1397,32 @@ function duelPage(id) {
       const tick = (p) => (p.ready ? el("span", { class: "ok", title: "ready" }, "✓") : "");
       const mine = v.players.find((p) => p.id === me);
       $("#mine").hidden = setting || (!mine && v.players.length >= v.max);
-      $("#mine .joinbtn").hidden = !!mine;
-      $("#mine .leavebtn").hidden = !mine;
+      $("#mine .joinbtn").hidden = $("#mine .spectating").hidden = !!mine;
+      $("#mine .standbtn").hidden = !mine;
       $("#mine .me").replaceChildren($("#name").value.trim() || mine?.name || "", ...(mine ? [tick(mine)] : []));
       // someone whose page has closed: greyed, "away"; the server drops them if they don't come back soon
       const away = (p) => v.here && !v.here.includes(p.id);
       const others = v.players.filter((p) => p.id !== me).map((p) => el("span", { class: away(p) ? "away" : "" }, el("span", {}, p.name), tick(p), away(p) ? el("small", {}, " away") : ""));
       if (v.players.length + (mine ? 0 : 1) < v.max) others.push(el("span", { class: "empty" }, "…"));
       $("#lobby .who .others").replaceChildren(...others);
-      $("#lobby .mode").replaceChildren(modeToggle(v.collab, mine && ((collab) => post(`${base}/collab`, { player: me, collab }).then((r) => r.view && apply(r.view)))));
+      $("#lobby .mode").replaceChildren(modeToggle(v.collab, mine && ((collab) => post(`${base}/collab`, { player: me, collab }).then(act))));
       // everyone says ready, then the countdown starts by itself
       const go = $("#go");
-      go.disabled = !mine;
+      go.disabled = !mine || !store.get("sd-name");  // seated before you've named yourself: name first, then ready
       go.hidden = setting;
       go.classList.toggle("on", !!mine?.ready);
-      go.textContent = mine?.ready ? "not ready" : "ready";
+      go.textContent = mine?.ready ? "unready" : "ready";
       const unready = v.players.filter((p) => !p.ready && p.id !== me).map((p) => p.name);
-      $("#lobby .wait").textContent = !mine?.ready ? ""
+      // who asked you here and to what, until you've named yourself; and what a setter does
+      // (who made it, while they're seated and aren't you; "player" is an unnamed seat, not a name to show)
+      const host = v.setter ?? (v.host && !v.host.you && v.host.name !== "player" ? v.host : null);
+      const what = v.mode === "random" ? "a random word" : v.mode === "set" ? "their word"
+        : v.number === today ? "today’s Semantle word" : `Semantle #${v.number}`;
+      const intro = setting ? "send the link; you’ll watch every guess."
+        : host && !store.get("sd-name") ? `${host.name} invited you to ${v.collab ? "solve" : "race to"} ${what}.` : "";
+      $("#lobby .intro").textContent = intro;
+      $("#lobby .intro").hidden = !intro;  // empty, it would still take a grid gap
+      $("#lobby .wait").textContent = !mine?.ready ? (mine && modeChanged ? "mode changed: ready again." : "")
         : v.players.length < 2 ? "waiting for an opponent…"
         : unready.length ? `waiting for ${unready.join(", ")}…` : "";
     }
@@ -1199,12 +1430,18 @@ function duelPage(id) {
     // your own result, once you have one
     const mine = v.players.find((p) => p.id === me);
     const banner = $("#banner");
-    banner.hidden = !mine?.finish;
-    if (mine?.finish) {
+    const raced = !v.collab && v.players.length > 1;
+    const winner = raced && mine && !mine.finish && v.status === "playing" ? standings(v).find((p) => p.finish.found) : null;
+    banner.hidden = !mine?.finish && !winner;
+    if (winner) {
+      const found = standings(v).filter((p) => p.finish.found);
+      banner.textContent = `${found.map((p) => p.name).join(", ")} ✓${found.length === 1 ? ` ${mmss(winner.finish.time)}` : ""}`;
+    } else if (mine?.finish) {
       const n = v.collab ? v.players.reduce((sum, p) => sum + p.guesses.length, 0) : mine.guesses.length;
       const finder = v.collab ? v.players.find((p) => p.guesses.some((g) => g.word === v.secret)) : mine;
       banner.replaceChildren(...(mine.finish.found
-        ? [`${finder?.id === me ? "you" : finder?.name ?? "the room"} found `, el("b", {}, v.secret), " in ", el("span", { class: "num" }, `${n}`), n === 1 ? " guess" : " guesses"]
+        ? [`${raced ? ordinal(standings(v).indexOf(mine) + 1) + ": " : ""}${finder?.id === me ? "you" : finder?.name ?? "the room"} found `, el("b", {}, v.secret), " in ", el("span", { class: "num" }, `${n}`), n === 1 ? " guess" : " guesses"]
+        : !v.secret ? ["you gave up. the word shows once everyone’s done"]  // given up without a guess
         : [v.collab ? "the room gave up. it was " : "you gave up. it was ", el("b", {}, v.secret)]));
     }
     after(v, mine);
@@ -1223,14 +1460,21 @@ function duelPage(id) {
     board.classList.toggle("together", !!v.collab);
     board.classList.toggle("crowd", sides.length > 2);
     board.classList.toggle("mine", inIt);
-    const focused = document.activeElement?.id === "guess";
+    const fresh = !input.isConnected || input.disabled;
     // a crowd: the first (you) on the left, everyone else stacked beside
-    const drawn = sides.map((p) => side(p, v));
+    // snapshot first: with the form up, side() redraws your own side in place, so rowsAt() after it sees the new rows
     const before = rowsAt();
+    // on a phone, in the race, the strip stands in for everyone else (the CSS hides their sides): so they aren't built
+    const drawn = (inIt && narrow.matches ? sides.slice(0, 1) : sides).map((p) => side(p, v));
     // A crowd's lists scroll in their own boxes, and a box being dragged or gliding stops dead if it's swapped
     // for a new one. So each opponent's box (and everything round it) stays put, and only what's in it is redrawn.
     const others = board.querySelector(":scope > .others");
-    if (sides.length <= 2 || !others) board.replaceChildren(...(sides.length > 2 ? [drawn[0], el("div", { class: "others" }, ...drawn.slice(1))] : drawn));
+    if (drawn.length <= 2 || !others) {
+      // (yours may be the side already there, kept for its box)
+      for (const n of [...board.childNodes]) if (n !== drawn[0]) n.remove();
+      const kids = drawn.length > 2 ? [drawn[0], el("div", { class: "others" }, ...drawn.slice(1))] : drawn;
+      board.append(...kids.slice(board.firstChild ? 1 : 0));
+    }
     else {
       const want = drawn.slice(1).map((s) => {
         const was = [...others.children].find((c) => c.dataset.id === s.dataset.id), box = was?.querySelector(":scope > ol");
@@ -1250,14 +1494,24 @@ function duelPage(id) {
         others.insertBefore(s, others.children[i] ?? null);
         box.scrollTop = y;
       });
-      for (const c of [...board.children]) if (c !== others) c.remove();
-      others.before(drawn[0]);
+      for (const c of [...board.children]) if (c !== others && c !== drawn[0]) c.remove();
+      if (others.previousElementSibling !== drawn[0]) others.before(drawn[0]);
     }
     strip(v, sides.filter((p) => p.id !== me), inIt);
     glide(before);
     seen = new Set(v.players.flatMap((p) => [...p.guesses.map((g) => `${p.id}:${g.n}`), ...(p.checks ?? []).map((c, k) => `${p.id}:c${k}`)]));
     flashRecall = false;
-    if (focused || (v.status === "playing" && inIt && !matchMedia("(hover: none)").matches)) $("#guess")?.focus({ preventScroll: true });  // a redraw keeps the box focused but never scrolls you back up to it
+    // the box is focused as it comes up to type in, not on every redraw (which would pull you back from anything else), never scrolling you up to it
+    if (fresh && canType(v)) input.focus({ preventScroll: true });
+  }
+  // racing, at a keyboard: the box takes your typing (and is up, enabled, to take it)
+  function canType(v) {
+    return v?.status === "playing" && v.players.some((p) => p.id === me) && input.isConnected && !input.disabled && !matchMedia("(hover: none)").matches;
+  }
+
+  function pausedText(v) {
+    const by = v.paused?.by && v.players.find((p) => p.id === v.paused.by);
+    return !by ? "paused while away" : by.id === me ? "paused" : `${by.name} paused`;
   }
 
   function pausebar(v, mine) {
@@ -1267,13 +1521,12 @@ function duelPage(id) {
     $("#board").classList.toggle("paused", !!(v.paused && racer));
     const toggle = (label, paused) => {
       const b = el("button", { type: "button" }, label);
-      b.onclick = () => post(`${base}/pause`, { player: me, paused }).then((r) => r.view && apply(r.view));
+      b.onclick = () => post(`${base}/pause`, { player: me, paused }).then(act);
       return b;
     };
-    const by = v.paused?.by && v.players.find((p) => p.id === v.paused.by);
     const quit = racer && v.collab ? [" · ", ...giveUpVote(v)] : [];  // (a round can be given up while paused, so the vote stays)
     const kids = !v.paused ? (racer ? ["·", toggle("pause", true), " · ", ...hint(v), ...quit] : [])
-      : [`· ${!by ? "paused while away" : by.id === me ? "paused" : `${by.name} paused`}`, racer ? toggle("resume", false) : "", ...quit];
+      : [`· ${pausedText(v)}`, racer ? toggle("resume", false) : "", ...quit];
     bar.replaceChildren(...kids);
   }
 
@@ -1282,10 +1535,11 @@ function duelPage(id) {
   // In co-op, so is giving up: it ends the round for the room.
   const giveUpVote = (v) => vote(v, v.giveUpAsks ?? [], { action: "askgiveup", label: "give up", asking: "asked to give up", wants: "to give up" });
 
-  function vote(v, asks, { action, label, asking, wants, voters = v.players.filter((p) => !p.finish) }) {
+  // It waits only for those the server counts (still racing, heard from lately): one who left doesn't hold it up.
+  function vote(v, asks, { action, label, asking, wants, voters = v.players.filter((p) => !p.finish && (!v.voters || v.voters.includes(p.id))) }) {
     const ask = (want, text) => {
       const b = el("button", { type: "button" }, text);
-      b.onclick = () => post(`${base}/${action}`, { player: me, want }).then((r) => { if (r.view) apply(r.view); if (!r.ok && r.error) { note = { word: label, msg: r.error }; render(); } });
+      b.onclick = () => post(`${base}/${action}`, { player: me, want }).then((r) => { if (r.view) apply(r.view); if (!r.ok && r.error) { notes = [{ word: label, msg: r.error }]; render(); } });
       return b;
     };
     const others = voters.filter((p) => p.id !== me);
@@ -1299,11 +1553,12 @@ function duelPage(id) {
   // voice chat, for the duel's players: join, then who's in (lit while talking), mute and leave
   function voiceBar(v) {
     const bar = $("#voice"), st = voice.state;
-    const inIt = v.players.some((p) => p.id === me) || v.setter?.id === me;  // the setter may talk too
+    const inIt = v.players.some((p) => p.id === me) || v.setter?.you;  // the setter may talk too
     bar.hidden = !inIt || !window.RTCPeerConnection || !navigator.mediaDevices;
+    $("#mic").hidden = bar.hidden || st.status !== "on" || !st.tunable || !micOpen;
     if (bar.hidden) return;
     const members = v.voice ?? [];
-    const nameOf = (id) => (id === me ? "you" : v.players.find((p) => p.id === id)?.name ?? (v.setter?.id === id ? v.setter.name : "?"));
+    const nameOf = (id) => (id === me ? "you" : v.players.find((p) => p.id === id)?.name ?? v.setter?.name ?? "?");  // in voice and not playing: the setter
     const btn = (label, fn) => { const b = el("button", { type: "button" }, label); b.onclick = fn; return b; };
     const kids = [];
     if (st.status === "off") {
@@ -1323,13 +1578,16 @@ function duelPage(id) {
         const label = nameOf(m.id) + (m.muted ? " (muted)" : failed ? " (can’t connect)" : "");
         return [i ? ", " : "", el("span", { class: cls }, label)];
       })));
-      kids.push(btn(st.muted ? "unmute" : "mute", () => voice.setMuted(!st.muted)), btn("leave", () => voice.leave()));
+      kids.push(btn(st.muted ? "unmute" : "mute", () => voice.setMuted(!st.muted)));
+      if (st.tunable) kids.push(btn(micOpen ? "done" : "mic", () => { micOpen = !micOpen; voiceBar(view); }));
+      kids.push(btn("leave", () => voice.leave()));
     }
     bar.replaceChildren(...kids);
   }
 
   // The room's record so far, between rounds and once you've finished: wins, and how you stand against each other player.
   let book = null, booked = null;  // the tally, and the duel and status it was fetched for
+  let roundsOpen = false;  // its list of the room's earlier rounds, open
   function record(v, mine) {
     const box = $("#tally");
     const when = `${v.id}:${v.status}`;
@@ -1337,11 +1595,16 @@ function duelPage(id) {
       booked = when;
       fetch(`${base}/tally`).then((r) => r.json()).then((t) => { book = t; if (view) record(view, view.players.find((p) => p.id === me)); }).catch(() => {});
     }
-    box.hidden = !(book?.rounds || book?.together) || !(v.status === "lobby" || v.status === "over" || mine?.finish);
+    const past = (book?.past ?? []).filter((r) => r.id !== v.id);  // the room's finished rounds, but the one on screen
+    box.hidden = !(book?.rounds || book?.together || past.length) || !(v.status === "lobby" || v.status === "over" || mine?.finish);
     if (box.hidden) return;
     const ps = Object.entries(book.players).sort(([, a], [, b]) => b.wins - a.wins || b.played - a.played);
     const top = ps[0]?.[1].wins;
-    const line1 = el("span", {}, book.rounds ? `this room · ${book.rounds} ${book.rounds === 1 ? "round" : "rounds"}: ` : "this room",
+    // "this room · N rounds" opens the list of its earlier rounds, each a link to that round as it ended
+    const head = book.rounds ? `this room · ${book.rounds} ${book.rounds === 1 ? "round" : "rounds"}` : "this room";
+    const toggle = past.length ? el("button", { type: "button", class: "more", "aria-expanded": String(roundsOpen) }, head, roundsOpen ? " ▴" : " ▾") : head;
+    if (past.length) toggle.onclick = () => { roundsOpen = !roundsOpen; record(v, mine); };  // (v, not view: there is none while the page moves on to a rematch)
+    const line1 = el("span", {}, toggle, book.rounds ? ": " : "",
       ...ps.flatMap(([id, p], i) => [i ? " · " : "", el("span", { class: top && p.wins === top ? "lead" : "" }, el("b", {}, id === me ? "you" : p.name), ` ${p.wins}`)]),
       ...(book.together ? [" · ", el("b", {}, `${book.together}`), " solved together"] : []));
     const vs = ps.filter(([id]) => id !== me).map(([id, p]) => {
@@ -1351,7 +1614,15 @@ function duelPage(id) {
       const [w, l] = flip ? [h[1], h[0]] : h;
       return `vs ${p.name} ${w}–${l}`;
     }).filter(Boolean);
-    box.replaceChildren(line1, ...(vs.length ? [el("span", {}, "you ", vs.join(" · "))] : []));
+    const list = roundsOpen && past.length ? el("ol", { class: "rounds" },
+      ...[...past].reverse().map((r) => el("li", {},
+        el("a", { href: `/d/${r.id}?round` }, `round ${r.n}`),
+        ` · ${r.number ? `#${r.number} · ` : ""}${r.secret} · ${startedAt(r.start)} · `,
+        r.collab ? (r.winner ? "solved together" : "not solved")
+        : r.winner ? el("span", { class: r.winner.id === me ? "lead" : "" }, el("b", {}, r.winner.id === me ? "you" : r.winner.name), ` won in ${mmss(r.winner.time)}`)
+        : "nobody found it")),
+      ...(pinned ? [el("li", {}, el("a", { href: `/d/${v.room ?? v.id}` }, "the room now →"))] : [])) : null;  // a ?round page: back to the latest
+    box.replaceChildren(line1, ...(vs.length ? [el("span", {}, "you ", vs.join(" · "))] : []), ...(list ? [list] : []));
   }
 
   // The rematch picker, a row of its own: compete or co-op | a random word, today's, the archive. Once proposed (`on`:
@@ -1378,7 +1649,7 @@ function duelPage(id) {
     const kids = [];
     if (v.next || v.rematch) picking = false;  // (so a withdrawn proposal leaves just "rematch")
     if (v.next) {
-      // everyone said yes: it's made, and in its lobby you ready up as ever
+      // a ?round page, staying on this round: the rematch is made, and in its lobby you ready up as ever
       const a = el("a", { href: `/d/${v.room}`, class: "lead" }, "on to the rematch →");
       a.onclick = () => carry(v.next);
       kids.push(a);
@@ -1543,6 +1814,47 @@ function duelPage(id) {
   // A player's list: their guesses and, among them, the words they checked after finishing, unnumbered.
   const withChecks = (p) => [...p.guesses, ...(p.checks ?? []).map((c, k) => ({ ...c, n: null, k: c.k ?? k, check: true }))];
 
+  // Your box to type in is made once and kept on the page, its side redrawn round it (see side): one built afresh
+  // on every update would move the caret, lose a phone keyboard's word in progress, and undo a give-up's "sure?".
+  const input = el("input", { class: "line", id: "guess", autocomplete: "off", autocapitalize: "off", autocorrect: "off", maxlength: "30", spellcheck: "false", enterkeyhint: "go" });
+  let held = null;  // a word half typed when the round paused, out of the box so its placeholder says who paused
+  const submit = el("button", { class: "submit", type: "submit" }, "guess");
+  submit.onpointerdown = (e) => e.preventDefault();  // keep the keyboard up on phones
+  const quit = el("button", { class: "giveup", type: "button" }, "give up");
+  let unsure;  // the "sure?" lapsing: one at a time, the box (and so this button) being kept
+  const calm = () => { clearTimeout(unsure); delete quit.dataset.sure; quit.textContent = "give up"; };
+  // back to the box (so Enter guesses, or checks a word once you've given up), unless you've gone on to something else
+  const refocus = () => { if ([quit, document.body].includes(document.activeElement) && canType(view)) input.focus({ preventScroll: true }); };
+  quit.onclick = () => {
+    if (quit.dataset.sure) { calm(); return post(`${base}/giveup`, { player: me }).then((r) => { act(r); refocus(); }); }
+    clearTimeout(unsure);
+    quit.dataset.sure = 1; quit.textContent = "sure?";
+    unsure = setTimeout(() => { calm(); refocus(); }, 2500);
+  };
+  const form = el("form", {}, input, submit, quit), spot = new Comment();  // spot: where the box goes in a side redrawn
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const word = input.value.replace(/[‘’ʼ]/g, "'").trim().toLowerCase();  // the stored form (server clean()), so duplicate checks match
+    if (!word) return;
+    input.value = "";
+    notes = notes.filter((n) => n.word !== word && Date.now() - n.at < 3000); recall = null;  // one that only just came back stays, to be seen
+    const mineNow = view.players.find((q) => q.id === me);
+    const known = [...(view.collab ? view.players.flatMap((q) => q.guesses) : mineNow?.guesses ?? []), ...(mineNow?.checks ?? [])];
+    if (known.some((g) => g.word === word)) { notes = []; recall = word; flashRecall = true; return render(); }  // notes would hide its "already guessed" row
+    if (pending.includes(word)) return render();
+    pending.push(word); render();
+    const round = id;
+    const r = await post(`${base}/guess`, { player: me, word });
+    if (id !== round) return;  // the page has moved on to a rematch: whatever came of this word was the last round's
+    pending = pending.filter((w) => w !== word);
+    if (r.view) apply(r.view);  // draws it (once), unless the event stream already did
+    if (!r.ok) {
+      if (r.error === "already guessed") { recall = word; flashRecall = true; }
+      else notes = [...notes, { word, msg: r.error === "upstream trouble" ? "server hiccup, try again" : r.error ?? "try again", at: Date.now() }].slice(-3);
+      render();
+    } else if (!r.view) render();
+  };
+
   function side(p, v) {
     const mine = p.id === me;
     const best = p.guesses.reduce((m, g) => Math.max(m, g.score), -Infinity);
@@ -1561,42 +1873,14 @@ function duelPage(id) {
 
     // racing: guess; finished: keep checking words, just for their scores
     if (mine && v.players.some((q) => q.id === me) && (v.status === "playing" || v.status === "over")) {
-      const form = el("form", {});
-      const input = el("input", { class: "line", id: "guess", placeholder: f ? "check a word" : "type a guess", autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "go" });
-      input.value = draft;
-      input.oninput = () => (draft = input.value);
-      const quit = el("button", { class: "giveup", type: "button" }, "give up");
-      quit.onclick = () => {
-        if (quit.dataset.sure) return post(`${base}/giveup`, { player: me });
-        quit.dataset.sure = 1; quit.textContent = "sure?";
-        setTimeout(() => { delete quit.dataset.sure; quit.textContent = "give up"; }, 2500);
-      };
-      const submit = el("button", { class: "submit", type: "submit" }, "guess");
-      submit.onpointerdown = (e) => e.preventDefault();  // keep the keyboard up on phones
-      if (v.paused && !f) { input.disabled = true; submit.disabled = true; }
-      if (f) submit.textContent = "check";
-      form.append(input, submit, f || v.collab ? "" : quit);  // (co-op: giving up is a vote, up by the clock)
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        const word = input.value.trim().toLowerCase();
-        if (!word) return;
-        draft = ""; input.value = "";
-        note = null; recall = null;
-        const mineNow = view.players.find((q) => q.id === me);
-        const known = [...(view.collab ? view.players.flatMap((q) => q.guesses) : mineNow?.guesses ?? []), ...(mineNow?.checks ?? [])];
-        if (known.some((g) => g.word === word)) { recall = word; flashRecall = true; return render(); }
-        if (pending.includes(word)) return render();
-        pending.push(word); render();
-        const r = await post(`${base}/guess`, { player: me, word });
-        pending = pending.filter((w) => w !== word);
-        if (r.view) apply(r.view);  // draws it (once), unless the event stream already did
-        if (!r.ok) {
-          if (r.error === "already guessed") { recall = word; flashRecall = true; }
-          else note = { word, msg: r.error === "upstream trouble" ? "server hiccup, try again" : r.error ?? "try again" };
-          render();
-        } else if (!r.view) render();
-      };
-      div.append(form);
+      const hold = !!v.paused && !f;
+      if (hold && input.value) { held = input.value; input.value = ""; }
+      else if (!hold && held != null) { if (!input.value) input.value = held; held = null; }
+      input.placeholder = f ? "check a word" : v.paused ? pausedText(v) : "type a guess";
+      input.disabled = submit.disabled = hold;
+      submit.textContent = f ? "check" : "guess";
+      quit.hidden = !!(f || v.collab);  // (co-op: giving up is a vote, up by the clock)
+      div.append(form.isConnected ? spot : form);
     } else if (!mine && v.players.length === 2 && v.players.some((q) => q.id === me) && (v.status === "playing" || v.status === "over")) {
       // side by side: an empty stand-in for the box, so both lists start at the same height
       div.append(el("form", { class: "slot", "aria-hidden": "true" }, el("input", { class: "line", tabindex: "-1", disabled: "disabled" }), el("button", { class: "submit", type: "button", tabindex: "-1" }, "guess")));
@@ -1605,25 +1889,38 @@ function duelPage(id) {
     const ol = el("ol", {});
     const all = withChecks(p);
     if (mine) pending = pending.filter((w) => !all.some((g) => g.word === w));
-    if (mine && note && all.some((g) => g.word === note.word)) note = null;  // it got through after all
+    if (mine) notes = notes.filter((n) => !all.some((g) => g.word === n.word));  // it got through after all
     const waiting = mine ? pending : [];
     const again = mine && recall ? all.find((g) => g.word === recall) : null;
-    const told = mine && note;
-    if (all.length || waiting.length || told) ol.append(heads(sort, pickSort));
+    const told = mine ? notes : [];
+    if (all.length || waiting.length || told.length) ol.append(heads(sort, pickSort));
     const last = all.reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
     const sorted = sortGuesses(all);
-    // One row up top, for whatever happened last: a word that didn't count, one being scored, one already
-    // guessed, or the latest guess. (A note is newer than anything pending: sending a word clears it.)
-    if (told) ol.append(el("li", { class: "note latest", "data-key": `${p.id}:latest` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, note.word), el("span", { class: "msg" }, note.msg)));
-    else if (waiting.length) ol.append(el("li", { class: "pending latest", "data-key": `${p.id}:latest` }, el("span", { class: "n num" }, ""), el("span", { class: "w" }, waiting.at(-1)), el("span", { class: "s num" }, "…"), el("span", {})));
-    else if (again) ol.append(row(again, p, v, true, flashRecall));
-    else if (last && all.length > 1) ol.append(row(last, p, v, true));
+    // Rows up top, for whatever happened last: words that didn't count, then every word being scored; failing
+    // that, one already guessed, or the latest guess. (The last of them is the latest.)
+    const top = [
+      ...told.map((n) => ["note", `note:${n.word}`, [el("span", { class: "n" }, ""), el("span", { class: "w" }, n.word), el("span", { class: "msg" }, n.msg)]]),
+      ...waiting.map((w) => ["pending", `pending:${w}`, [el("span", { class: "n num" }, ""), el("span", { class: "w" }, w), el("span", { class: "s num" }, "…"), el("span", {})]]),
+    ];
+    top.forEach(([cls, key, kids], i) => {
+      const latest = i === top.length - 1;
+      ol.append(el("li", { class: cls + (latest ? " latest" : ""), "data-key": `${p.id}:${key}`, "data-from": latest ? `${p.id}:latest` : null }, ...kids));
+    });
+    if (!top.length && again) ol.append(row(again, p, v, true, flashRecall));
+    else if (!top.length && last && all.length > 1) ol.append(row(last, p, v, true));
     // gave up: the word they didn't get, where it would have sat
     if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "😞")));
     for (const g of sorted) ol.append(row(g, p, v, false));
     if (v.collab) ol.querySelector(".heads")?.children[1].after(el("span", { class: "by" }, "Who"));
     div.append(ol);
-    return div;
+    if (spot.parentNode !== div) return div;
+    // the box is on the page already: its side stays too, and only what's round the box is swapped
+    const was = form.parentNode, kids = [...div.childNodes], i = kids.indexOf(spot);
+    was.className = div.className;
+    for (const n of [...was.childNodes]) if (n !== form) n.remove();
+    form.before(...kids.slice(0, i));
+    form.after(...kids.slice(i + 1));
+    return was;
   }
 
   // The list's order, one choice for every list on the page. A column starts in its natural direction
@@ -1641,11 +1938,15 @@ function duelPage(id) {
   function pickSort(by) {
     sort = { by, dir: sort.by === by ? -sort.dir : SORTS[by].first };
     render();
+    // the header clicked (any side's) is redrawn away, or never took focus (Safari, Firefox on a Mac): back to the box
+    if (canType(view)) input.focus({ preventScroll: true });
   }
 
   // Rows move rather than jump: before a redraw, where each row was (by key); after it, each one starts
-  // there and slides to its new place, and rows that are new fade in. Only what's on screen (and, in a
-  // crowd's scrolling list, inside its box).
+  // there and slides to its new place, and rows that are new fade in. A row with no place of its own starts
+  // from its `data-from` row's, if that was there: the word just sent takes the latest row's place, and the
+  // scored latest row takes the place of the in-flight row it was. Only what's on screen (and, in a crowd's
+  // scrolling list, inside its box).
   function rowsAt() {
     const at = new Map();
     for (const li of document.querySelectorAll("#duel li[data-key]")) {
@@ -1658,7 +1959,7 @@ function duelPage(id) {
     const h = innerHeight;
     for (const li of document.querySelectorAll("#duel li[data-key]")) {
       if (!li.offsetParent) continue;
-      const now = li.getBoundingClientRect().top, was = before.get((li.closest("#rivals") ? "r:" : "b:") + li.dataset.key);
+      const at = li.closest("#rivals") ? "r:" : "b:", now = li.getBoundingClientRect().top, was = before.get(at + li.dataset.key) ?? before.get(at + li.dataset.from);
       const box = li.closest(".others ol")?.getBoundingClientRect();
       const lo = box ? Math.max(-60, box.top - li.offsetHeight) : -60, hi = box ? Math.min(h, box.bottom) : h;
       if (was === undefined) {
@@ -1680,12 +1981,12 @@ function duelPage(id) {
     const key = (p) => (p.finish?.found ? order.indexOf(p) - 1e6 : p.finish ? 1e6 : -(best(p)?.score ?? -1e3));
     const sorted = [...others].sort((a, b) => key(a) - key(b));
     if (openRival && !others.some((p) => p.id === openRival)) openRival = null;
-    const lead = sorted[0];
+    const lead = sorted[0], mine = best(v.players.find((q) => q.id === me) ?? { guesses: [] });
     $("#rivals .strip").replaceChildren(...sorted.map((p) => {
       const f = p.finish, b = best(p), last = withChecks(p).reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
       const place = f?.found ? order.indexOf(p) + 1 : 0;
       const fresh = last && seen !== null && !seen.has(`${p.id}:${last.check ? `c${last.k}` : last.n}`);
-      const first = place === 1 || (!order.some((q) => q.finish?.found) && p === lead && b);
+      const first = place === 1 || (!f && !order.some((q) => q.finish?.found) && p === lead && b && b.score > (mine?.score ?? -Infinity));
       const chip = el("button", { type: "button", class: ["chip", openRival === p.id && "on", fresh && "fresh", first && "first", f?.found && "found"].filter(Boolean).join(" ") },
         el("span", { class: "name" }, p.name),
         f?.found ? el("span", { class: "mark num" }, `${ordinal(place)} · ${mmss(f.time)}`)
@@ -1699,13 +2000,17 @@ function duelPage(id) {
     const p = others.find((q) => q.id === openRival);
     const box2 = $("#rivals .open");
     if (!p) return box2.replaceChildren();
-    const all = withChecks(p), f = p.finish, ol = el("ol", {});
+    const all = withChecks(p), f = p.finish, ol = el("ol", { "data-id": p.id });
     const last = all.reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
     if (last && all.length > 1) ol.append(row(last, p, v, true));
     if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "😞")));
     for (const g of sortGuesses(all)) ol.append(row(g, p, v, false));
     if (!all.length) ol.append(el("li", { class: "more" }, "no guesses yet"));
-    box2.replaceChildren(ol);
+    // the open list scrolls in its own box, and a box being dragged or gliding stops dead if it's swapped for a
+    // new one; so while the same rival stays open only what's in it is redrawn (a different rival starts at the top)
+    const was = box2.querySelector(":scope > ol");
+    if (was && was.dataset.id === p.id) was.replaceChildren(...ol.childNodes);
+    else box2.replaceChildren(ol);
   }
 
   function row(g, p, v, isLatest, isAgain = false) {
@@ -1714,9 +2019,10 @@ function duelPage(id) {
     const fresh = (isLatest || p.guesses.length === 1) && seen !== null && !seen.has(`${owner}:${key}`);
     // yours lands quietly (the score fades in); someone else's gets a highlight
     const lands = fresh && owner === me;
-    const li = el("li", { "data-key": isLatest ? `${p.id}:latest` : `${owner}:${key}`, class: [isLatest && "latest", lands && "landed", fresh && !lands && "fresh", isAgain && "again", g.shared && "shared", g.check && "check", v.secret && g.word === v.secret && "secret"].filter(Boolean).join(" ") });
+    // (the latest, once it's scored, is the row that was waiting for it: see glide)
+    const li = el("li", { "data-key": isLatest ? `${p.id}:latest` : `${owner}:${key}`, "data-from": isLatest && owner === me ? `${p.id}:pending:${g.word}` : null, class: [isLatest && "latest", lands && "landed", fresh && !lands && "fresh", isAgain && "again", g.shared && "shared", g.check && "check", v.secret && g.word === v.secret && "secret"].filter(Boolean).join(" ") });
     li.append(
-      el("span", { class: "n num", title: g.shared ? "guessed by someone else too" : "" }, g.check ? "·" : g.n),
+      el("span", { class: "n num", "data-tip": [g.time != null && `at ${mmss(g.time)}`, g.shared && "guessed by someone else too"].filter(Boolean).join(" · ") }, g.check ? "·" : g.n),
       wordOf(g, p, g.hint && !v.collab ? tag("hint") : g.check ? tag("after") : ""),
       ...(v.collab ? [el("span", { class: g.hint ? "by hint" : "by" }, g.hint ? "hint" : owner === me ? "you" : v.players.find((q) => q.id === owner)?.name ?? "")] : []),
       el("span", { class: "s num", style: `color:${heat(g)}` }, g.score.toFixed(2)),
@@ -1735,13 +2041,15 @@ function tag(t) {
 }
 
 // A word (or co-op name) in a guess row that the row cut short with an ellipsis: its element and full text. Never a
-// hidden word, which must not give itself away.
+// hidden word, which must not give itself away. A guess number's tip (its time on the round clock) floats the same way.
 function cutOf(target) {
+  const n = target.closest?.("li .n[data-tip]");
+  if (n) return { e: n, text: n.dataset.tip };
   const cell = target.closest?.("li .w:not(.hidden), li .by");
   const e = cell?.querySelector(".t") ?? cell;
   return e && e.scrollWidth > e.clientWidth ? { e, text: e.textContent } : null;
 }
-// A cut word's full text floats near it: while a mouse hovers it, or after a tap (touch/pen) until the next tap, scroll or 2s.
+// A cut word's full text (or a number's tip) floats near it: while a mouse hovers it, or after a tap (touch/pen) until the next tap, scroll or 2s.
 // The tap is a pointerup, not a click: an iPhone sends no click for a tap on plain text. A mouse is driven by hover alone.
 let cutTip, cutTimer;
 function hideCut() { cutTip?.remove(); cutTip = null; clearTimeout(cutTimer); }

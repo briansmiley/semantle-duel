@@ -1,10 +1,11 @@
 import http from "node:http";
 import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
-import { Duel, DuelError, tally } from "./duel.js";
+import { existsSync } from "node:fs";
+import { randomBytes, createHash } from "node:crypto";
+import { Duel, DuelError, tally, AWAY_MS } from "./duel.js";
 import * as semantle from "./semantle.js";
 import * as vectors from "./vectors.js";
-import { feedback } from "./feedback.js";
+import { feedback, rateLimit } from "./feedback.js";
 
 // What a "random word" duel draws from (scripts/build-words.js): Semantle's archive answers, word -> number,
 // and our own extra words, filtered for fitness.
@@ -18,11 +19,13 @@ const DATA = process.env.DATA_DIR ?? new URL("../data", import.meta.url).pathnam
 await mkdir(DATA, { recursive: true });
 
 /** Live duels. Every duel is also on disk, so links outlive the process. */
-/** @type {Map<string, {duel: Duel, listeners: Set<{player:string, res:http.ServerResponse}>, scores: Map<string, any>, voice: Map<string, {muted:boolean}>}>} */
+/** @type {Map<string, {duel: Duel, listeners: Set<{player:string, key:string, res:http.ServerResponse}>, scores: Map<string, any>, voice: Map<string, {muted:boolean}>}>} */
 const rooms = new Map();
 
 const fileOf = (id) => `${DATA}/${id}.json`;
 const receiveFeedback = feedback({ dir: `${DATA}/feedback` });
+const allowNewDuel = rateLimit(20, 60_000);  // per address: duels share the volume, so a script mustn't fill it
+const addressOf = (req) => String(req.headers["fly-client-ip"] ?? req.socket.remoteAddress);
 
 // One write at a time per duel: two guesses landing together used to race on
 // the same .tmp file, and the loser's request failed after its guess counted.
@@ -51,7 +54,10 @@ async function findRoom(id) {
   if (rooms.has(id)) return rooms.get(id);
   if (!/^[a-z0-9]{5}$/.test(id)) return null;
   let raw;
-  try { raw = await readFile(fileOf(id), "utf8"); } catch { return null; }
+  try { raw = await readFile(fileOf(id), "utf8"); } catch (e) {
+    if (e.code === "ENOENT") return null;
+    throw e;  // a read that failed is not a duel that's gone: the home page forgets rooms on 404
+  }
   if (!rooms.has(id)) rooms.set(id, { duel: Duel.fromJSON(JSON.parse(raw)), listeners: new Set(), scores: new Map(), voice: new Map() });
   return rooms.get(id);
 }
@@ -67,23 +73,32 @@ async function puzzle(number) {
   return puzzles.get(number);
 }
 
-// Score locally when we have the vectors and Semantle's top-1000 list for this
-// secret; otherwise (or for a word we don't know) ask Semantle per guess.
+// Score locally when we have the vectors and Semantle's top-1000 list for this secret; otherwise (or for a
+// word we don't know) ask Semantle per guess. Should Semantle be down, a word we know is scored without a rank.
 const local = vectors.load(process.env.VECTORS_DIR ?? `${DATA}/vectors`);
 const nearby = new Map(); // secret -> Promise<Map word -> rank>
 // secret -> the scores at ranks 1, 500 and 850 of that same list, for the finished round's chart. Every rank
 // (ours or Semantle's per-guess percentile) is a place in this list, so the lines match the proximity column.
 const marks = new Map();
 
+// A top-1000 (or per-guess) fetch that failed isn't tried again for a while, so while Semantle stalls each
+// guess isn't held for a fresh timeout: it gets the best answer we have at once.
+const COOLDOWN_MS = 30_000;
+const downUntil = new Map(); // secret -> when to try its top-1000 again
+let asksDownUntil = 0; // when to try Semantle's per-guess scores again
+// a known word's guess waits at most this long in all, under the page's own 15 s
+const ASK_BUDGET_MS = 12_000;
+
 function ranked(secret) {
   if (!nearby.has(secret)) {
-    if (nearby.size > 50) { nearby.clear(); marks.clear(); }
+    if ((downUntil.get(secret) ?? 0) > Date.now()) return Promise.reject(new Error(`semantle: top1000 for ${secret} is down`));
+    if (nearby.size > 50) { nearby.clear(); marks.clear(); downUntil.clear(); }
     nearby.set(secret, semantle.neighbours(secret).then((list) => {
       const at = (rank) => list.find((n) => n.rank === rank)?.score ?? null;
       const m = { r1: at(1), r500: at(500), r850: at(850) };
       if (Object.values(m).some((x) => x !== null)) marks.set(secret, m);
       return new Map(list.map((n) => [n.word, n.rank]));
-    }).catch((e) => (nearby.delete(secret), Promise.reject(e))));
+    }).catch((e) => (nearby.delete(secret), downUntil.set(secret, Date.now() + COOLDOWN_MS), Promise.reject(e))));
   }
   return nearby.get(secret);
 }
@@ -91,11 +106,42 @@ function ranked(secret) {
 async function score(word, secret) {
   if (word === secret) return { score: 100, rank: 1000 };
   const v = await local;
-  if (v) {
-    const [sim, ranks] = await Promise.all([v.similarity(word, secret), ranked(secret).catch(() => null)]);
-    if (sim !== null && ranks) return { score: sim, rank: ranks.get(word) ?? null };
+  const sim = v && (await v.similarity(word, secret));
+  if (sim != null) {
+    const began = Date.now();
+    const ranks = await ranked(secret).catch(() => null);
+    if (ranks) return { score: sim, rank: ranks.get(word) ?? null };
+    // no top-1000: Semantle's per-guess answer still carries the rank, if it comes in time
+    if (Date.now() >= asksDownUntil) {
+      const wait = new Promise((r) => setTimeout(r, Math.max(0, ASK_BUDGET_MS - (Date.now() - began))).unref());
+      const asked = await Promise.race([semantle.score(word, secret), wait]).catch(() => undefined);
+      if (asked) return asked;
+      if (asked === undefined) asksDownUntil = Date.now() + COOLDOWN_MS;
+    }
+    // Semantle is down: our score still holds (it matches theirs), just not where it ranks
+    return { score: sim, rank: null, rankless: true };
   }
   return semantle.score(word, secret);
+}
+
+/** The room's score for `word`, asked once; one scored without its rank is asked again next time. */
+async function scoreIn(room, word) {
+  if (room.scores.has(word)) return room.scores.get(word);
+  const result = await score(word, room.duel.puzzle.secret);
+  if (!result?.rankless) room.scores.set(word, result);
+  return result;
+}
+
+// A player's id is public (every view shows it); their browser's private key, sent with each request, is what
+// lets it act as them. A seat keeps only the key's hash, and never shows it.
+const hashOf = (key) => createHash("sha256").update(key).digest("hex");
+
+/** Whether `key` may act as `player` in this duel. A seat (or setter) saved before keys is the first key's to claim. */
+function owns(duel, player, key) {
+  const seat = duel.players.get(player) ?? (duel.setter?.id === player ? duel.setter : null);
+  if (seat?.key) return !!key && seat.key === hashOf(key);
+  if (seat && key) { seat.key = hashOf(key); save(duel).catch(console.error); }
+  return true;
 }
 
 function newId() {
@@ -106,7 +152,7 @@ function newId() {
 // here (not saved): it goes out with every view, and the offers, answers and ICE candidates
 // between two of them are passed along the event stream, the sender stamped by us, never read.
 function viewOf(room, player, now) {
-  return { ...room.duel.viewFor(player, now), thresholds: marks.get(room.duel.puzzle.secret) ?? null, voice: [...room.voice].map(([id, v]) => ({ id, muted: v.muted })), here: present(room) };
+  return { ...room.duel.viewFor(player, now), thresholds: marks.get(room.duel.puzzle.secret) ?? null, voice: [...room.voice].map(([id, v]) => ({ id, muted: v.muted })), here: present(room), voters: voters(room, now).map((p) => p.id) };
 }
 
 /** The players with the page open right now. */
@@ -114,13 +160,47 @@ function present(room) {
   return [...room.duel.players.keys()].filter((id) => [...room.listeners].some((l) => l.player === id));
 }
 
+/** Who a hint or a co-op give-up waits for: those racing and heard from lately (an open page says so every 10s), so one who left can't hold it up. */
+function voters(room, now) {
+  return room.duel.racers(now).filter((p) => now - room.duel.lastHeard(p) < AWAY_MS);
+}
+
+/** Everyone counted has asked for a hint: give one. Returns why not, if none can be given; either way the asks are spent. */
+async function grantHint(room) {
+  const { duel } = room;
+  const best = duel.bestRank(Date.now());
+  if (best >= 999) { duel.hintAsks = []; return "nothing closer but the word itself"; }
+  if (room.hinting) return null;  // one is on its way
+  room.hinting = true;
+  try { await pickHint(duel, best); } finally { room.hinting = false; }
+  return null;
+}
+
+async function pickHint(duel, best) {
+  // Semantle's own hint, given the best rank among those still racing (about a quarter of the way to the word).
+  // Should that fail: a neighbour a third of the way there, by rank.
+  const near = await semantle.neighbours(duel.puzzle.secret);
+  const theirs = await semantle.hint(duel.puzzle.secret, best).catch(() => null);
+  const target = Math.min(999, best + Math.max(1, Math.ceil((999 - best) / 3)));
+  const pick = near.find((n) => n.word === theirs && n.rank > best) ?? near.filter((n) => n.rank >= target).sort((a, b) => a.rank - b.rank)[0];
+  if (pick) duel.giveHint(pick.word, pick, Date.now());
+  else duel.hintAsks = [];
+}
+
+/** All of `voters` are among `asks` (and there is someone to vote). */
+const allAsked = (asks, vs) => vs.length > 0 && vs.every((p) => asks.includes(p.id));
+
 // In a lobby, someone whose page has been gone this long is dropped from it, so a player who left can't hold
 // up the start. Long enough for a phone to switch apps and come back.
 const LOBBY_GONE_MS = Number(process.env.LOBBY_GONE_MS ?? 45_000);
 
 function broadcast(room) {
   const now = Date.now();
-  for (const l of room.listeners) send(l.res, viewOf(room, l.player, now));
+  for (const l of room.listeners) {
+    // a stream opened as a player before their seat had a key: once it has one, that stream must hold it
+    if (!owns(room.duel, l.player, l.key)) { l.res.destroy(); continue; }  // its "close" takes it out of the room
+    send(l.res, viewOf(room, l.player, now));
+  }
 }
 
 function send(res, view) {
@@ -133,7 +213,10 @@ async function body(req, limit = 4096) {
     s += chunk;
     if (s.length > limit) throw new DuelError("too large");
   }
-  return s ? JSON.parse(s) : {};
+  let o;
+  try { o = s ? JSON.parse(s) : {}; } catch { throw new DuelError("bad request"); }
+  if (!o || typeof o !== "object") throw new DuelError("bad request");
+  return o;
 }
 
 function json(res, code, obj) {
@@ -141,17 +224,21 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+/** A typed word as we store it: iOS's curly apostrophes straightened, trimmed, lowercase. */
+const clean = (word) => String(word ?? "").replace(/[‘’ʼ]/g, "'").trim().toLowerCase();
+
 /**
  * A new duel on Semantle's puzzle `which` (today's if not given), or with `mode: "random"` a word drawn from
  * our list (not one in `avoid`), or with `word` one that `setter` chose (they watch; Semantle must know it).
- * `collab`: the round is played as a room, whichever word it is.
+ * `collab`: the round is played as a room, whichever word it is. `host`: the player id of whoever made it.
  */
-async function createDuel(which, room = null, { mode, word, setter, avoid, collab } = {}) {
+async function createDuel(which, room = null, { mode, word, setter, avoid, collab, host } = {}) {
   const today = semantle.todaysNumber();
   let pick;
   if (word !== undefined) {
-    const w = String(word).trim().toLowerCase();
-    if (!/^[a-z][a-z'-]*$/.test(w) || !(await knows(w))) throw new DuelError("Semantle doesn’t know that word");
+    const w = clean(word);
+    if (!/^[a-z][a-z'-]{0,29}$/.test(w)) throw new DuelError("one word, letters only");
+    if (!(await knows(w))) throw new DuelError("Semantle doesn’t know that word");
     pick = { number: null, secret: w, mode: "set" };
   } else if (mode === "random") {
     const skip = new Set(Array.isArray(avoid) ? avoid.slice(0, 500).map(String) : []);
@@ -161,37 +248,46 @@ async function createDuel(which, room = null, { mode, word, setter, avoid, colla
   } else {
     pick = await puzzle(Number.isInteger(which) && which >= 1 && which <= today ? which : today);
   }
-  const id = newId();
+  let id;
+  do id = newId(); while (rooms.has(id) || existsSync(fileOf(id)));  // ids are short: past a few thousand duels, they meet
   const duel = new Duel(id, pick, Date.now());
   if (room) duel.room = room;
   duel.collab = !!collab;
-  if (pick.mode === "set") duel.setter = { id: String(setter?.id ?? ""), name: String(setter?.name ?? "").trim().slice(0, 24) || "someone" };
+  duel.host = String(host ?? "") || null;
+  if (pick.mode === "set") duel.setter = { id: String(setter?.id ?? ""), name: String(setter?.name ?? "").trim().slice(0, 24) || "someone", key: setter?.key ? hashOf(setter.key) : undefined };
   rooms.set(id, { duel, listeners: new Set(), scores: new Map(), voice: new Map() });
   ranked(duel.puzzle.secret).catch(() => {});  // warm: for scoring, and the chart's lines once it's over
   await save(duel);
   return id;
 }
 
+// Google's word2vec, which Semantle scores with, left out just these four common words: no score exists for them.
+const UNSCORED = new Set(["a", "and", "of", "to"]);
+const unknown = (word) => (UNSCORED.has(word) ? "not included" : "unknown word");
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const parts = url.pathname.split("/").filter(Boolean);
 
-  if (req.method === "GET" && url.pathname === "/today") return json(res, 200, { number: semantle.todaysNumber() });
+  const read = req.method === "GET" || req.method === "HEAD";  // Node drops the body for HEAD
+  const key = String(req.headers["x-player-key"] ?? url.searchParams.get("key") ?? "");  // (an event stream can't send headers)
 
-  if (req.method === "GET" && (parts.length === 0 || url.pathname === "/archive" || (parts[0] === "d" && parts.length === 2))) {
+  if (read && url.pathname === "/today") return json(res, 200, { number: semantle.todaysNumber() });
+
+  if (read && (parts.length === 0 || url.pathname === "/archive" || (parts[0] === "d" && parts.length === 2))) {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     return res.end(await readFile(PAGE));
   }
 
   if (req.method === "POST" && url.pathname === "/feedback") {
-    const address = String(req.headers["fly-client-ip"] ?? req.socket.remoteAddress);
-    const [code, out] = await receiveFeedback(await body(req, 3_000_000), address);  // room for a screenshot
+    const [code, out] = await receiveFeedback(await body(req, 3_000_000), addressOf(req));  // room for a screenshot
     return json(res, code, out);
   }
 
   if (req.method === "POST" && url.pathname === "/duels") {
+    if (!allowNewDuel(addressOf(req))) return json(res, 429, { error: "that's a lot of new duels; try again in a minute" });
     const { puzzle: which, mode, word, player, name, avoid } = await body(req, 16_384);
-    return json(res, 200, { id: await createDuel(which, null, { mode, word, avoid, setter: { id: player, name } }) });
+    return json(res, 200, { id: await createDuel(which, null, { mode, word, avoid, setter: { id: player, name, key }, host: player }) });
   }
 
   if (parts[0] !== "d" || parts.length !== 3) return json(res, 404, { error: "not found" });
@@ -224,14 +320,14 @@ async function handle(req, res) {
 
   if (req.method === "GET" && action === "events") {
     const player = url.searchParams.get("player") ?? "";
+    if (!owns(duel, player, key)) return json(res, 403, { error: "not you" });
     // warm the top-1000 for the chart's lines; a finished round waits for it, so its first view has them
     const warm = ranked(duel.puzzle.secret).catch(() => {});
     if (duel.status(Date.now()) === "over") await warm;
+    if (req.destroyed) return;  // gone while we waited: its "close" has fired, so a listener added now would never leave
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-    const l = { player, res };
+    const l = { player, key, res };
     room.listeners.add(l);
-    if (duel.touch(player, Date.now()) || (duel.status(Date.now()) === "lobby" && duel.players.has(player))) { await save(duel); broadcast(room); }  // (in the lobby: they're back)
-    send(res, viewOf(room, player, Date.now()));
     // a named event (not a comment) so the page can tell a dead stream from a quiet one
     const ping = setInterval(() => res.write("event: ping\ndata: \n\n"), 15_000);
     req.on("close", () => {
@@ -242,12 +338,15 @@ async function handle(req, res) {
       if (gone && room.voice.has(player)) room.voice.delete(player);
       if (gone && (room.voice.size || room.duel.players.has(player))) broadcast(room);  // others see them away
     });
+    if (duel.touch(player, Date.now()) || (duel.status(Date.now()) === "lobby" && duel.players.has(player))) { await save(duel); broadcast(room); }  // (in the lobby: they're back)
+    send(res, viewOf(room, player, Date.now()));
     return;
   }
 
   if (req.method !== "POST") return json(res, 405, { error: "method" });
   const msg = await body(req, action === "signal" ? 32_768 : action === "rematch" ? 16_384 : 4096);  // an SDP offer runs to a few KB; a rematch carries words to avoid
   const player = String(msg.player ?? "");
+  if (!owns(duel, player, key)) return json(res, 403, { error: "not you" });
   const now = Date.now();
 
   if (action === "voice") {
@@ -277,6 +376,7 @@ async function handle(req, res) {
     duel.setPaused(player, !!msg.paused, now);
   } else if (action === "join") {
     duel.join(player, msg.name, now);
+    owns(duel, player, key);  // a new seat takes this key
   } else if (action === "leave") {
     if (duel.leave(player, now)) {
       room.voice.delete(player);  // voice is for the players
@@ -285,7 +385,7 @@ async function handle(req, res) {
   } else if (action === "giveup") {
     duel.giveUp(player, now);
   } else if (action === "askgiveup") {
-    duel.askGiveUp(player, !!msg.want, now);
+    duel.askGiveUp(player, !!msg.want, now, voters(room, now));
   } else if (action === "collab") {
     duel.setCollab(player, !!msg.collab, now);
   } else if (action === "ready") {
@@ -298,38 +398,39 @@ async function handle(req, res) {
       : null;  // only a yes (or no) to what's proposed
     const agreed = duel.askRematch(player, msg.want !== false, pick, now);
     if (agreed) {
-      room.rematch ??= createDuel(agreed.puzzle, duel.room, { mode: agreed.mode, collab: agreed.collab, avoid: [...(agreed.avoid ?? []), duel.puzzle.secret] }).then((id) => { duel.next = id; duel.rematch = null; }).finally(() => (room.rematch = null));
+      // a rematch is a new duel too: the same limit. Refused, the last yes is taken back, so nobody sees all yeses with
+      // nothing happening; their retry once it lifts still finds everyone else's.
+      if (!room.rematch && !allowNewDuel(addressOf(req))) {
+        duel.askRematch(player, false, null, now);
+        return json(res, 429, { error: "that's a lot of new duels; try again in a minute" });
+      }
+      // host: the room's original maker, not whoever proposed the rematch. If making it fails (Semantle down), the
+      // last yes is taken back for the same reason as above.
+      room.rematch ??= createDuel(agreed.puzzle, duel.room, { mode: agreed.mode, collab: agreed.collab, host: duel.host, avoid: [...(agreed.avoid ?? []), duel.puzzle.secret] })
+        .then((id) => { duel.next = id; duel.rematch = null; }, (e) => { duel.askRematch(player, false, null, now); broadcast(room); throw e; })
+        .finally(() => (room.rematch = null));
       await room.rematch;
     }
   } else if (action === "hint") {
-    if (duel.askHint(player, !!msg.want, now)) {
+    if (duel.askHint(player, !!msg.want, now, voters(room, now))) {
       // Everyone agreed.
-      const best = duel.bestRank(now);
-      if (best >= 999) { duel.hintAsks = []; await save(duel); broadcast(room); return json(res, 409, { error: "nothing closer but the word itself" }); }
-      // Semantle's own hint, given the best rank among those still racing (about a quarter of the way to the word).
-      // Should that fail: a neighbour a third of the way there, by rank.
-      const near = await semantle.neighbours(duel.puzzle.secret);
-      const theirs = await semantle.hint(duel.puzzle.secret, best).catch(() => null);
-      const target = Math.min(999, best + Math.max(1, Math.ceil((999 - best) / 3)));
-      const pick = near.find((n) => n.word === theirs && n.rank > best) ?? near.filter((n) => n.rank >= target).sort((a, b) => a.rank - b.rank)[0];
-      if (pick) duel.giveHint(pick.word, pick, Date.now());
+      const why = await grantHint(room);
+      if (why) { await save(duel); broadcast(room); return json(res, 409, { error: why }); }
     }
   } else if (action === "guess" && duel.players.get(player)?.finish) {
     // finished: words are only checked, for their score, outside the race
-    const word = String(msg.word ?? "").trim().toLowerCase();
+    const word = clean(msg.word);
     const why = duel.checkRefusal(player, word);
     if (why) return json(res, 409, { error: why });
-    if (!room.scores.has(word)) room.scores.set(word, await score(word, duel.puzzle.secret));
-    const result = room.scores.get(word);
-    if (!result) return json(res, 409, { error: "unknown word" });
+    const result = await scoreIn(room, word);
+    if (!result) return json(res, 409, { error: unknown(word) });
     duel.check(player, word, result, Date.now());
   } else if (action === "guess") {
-    const word = String(msg.word ?? "").trim().toLowerCase();
+    const word = clean(msg.word);
     const why = duel.refusal(player, word, now);
     if (why) return json(res, 409, { error: why });
-    if (!room.scores.has(word)) room.scores.set(word, await score(word, duel.puzzle.secret));
-    const result = room.scores.get(word);
-    if (!result) return json(res, 409, { error: "unknown word" });
+    const result = await scoreIn(room, word);
+    if (!result) return json(res, 409, { error: unknown(word) });
     duel.guess(player, word, result, Date.now());
   } else {
     return json(res, 404, { error: "not found" });
@@ -340,11 +441,13 @@ async function handle(req, res) {
   return json(res, 200, { ok: true, view: viewOf(room, player, Date.now()) });
 }
 
-// Stop the clock in duels where everyone still playing has gone quiet; drop whoever has left a lobby.
+// Stop the clock in duels where everyone still playing has gone quiet; settle a vote whose last holdout has gone
+// quiet; drop whoever has left a lobby.
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     if (room.duel.checkAway(now)) save(room.duel).then(() => broadcast(room), console.error);
+    settleVotes(room, now).catch(console.error);
     if (room.duel.status(now) !== "lobby") { room.gone = null; continue; }
     room.gone ??= new Map();  // player -> since when their page has been gone
     const here = new Set(present(room));
@@ -361,6 +464,21 @@ setInterval(() => {
   }
 }, 5_000).unref();
 
+/** A hint or co-op give-up everyone still counted has asked for goes through, without anyone asking again. Also
+ * rebroadcasts when who counts changes, so pages stop waiting on (or start waiting on) the right people. */
+async function settleVotes(room, now) {
+  const { duel } = room;
+  const vs = voters(room, now);
+  const key = vs.map((p) => p.id).join();
+  const moved = room.voterKey !== undefined && key !== room.voterKey;
+  room.voterKey = key;
+  if (duel.collab && allAsked(duel.giveUpAsks, vs)) duel.finishAll(false, now);
+  else if (!duel.pause() && !room.hinting && allAsked(duel.hintAsks, vs)) await grantHint(room).catch((e) => { console.error(e); duel.hintAsks = []; });  // no retrying every 5s
+  else { if (moved) broadcast(room); return; }
+  await save(duel);
+  broadcast(room);
+}
+
 // Drop idle duels from memory; they stay on disk.
 setInterval(() => {
   for (const [id, r] of rooms) if (r.listeners.size === 0) rooms.delete(id);
@@ -369,7 +487,8 @@ setInterval(() => {
 http
   .createServer((req, res) =>
     handle(req, res).catch((e) => {
-      if (e instanceof DuelError || e instanceof SyntaxError) return json(res, 409, { error: e.message });
+      if (res.headersSent) return console.error(e), res.destroy();  // mid-stream (a failed save on events): too late for a JSON error
+      if (e instanceof DuelError) return json(res, 409, { error: e.message });
       console.error(e);
       json(res, 502, { error: "upstream trouble" });
     }),
