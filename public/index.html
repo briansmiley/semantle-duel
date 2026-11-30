@@ -1970,7 +1970,7 @@ function duelPage(id) {
     if (!top.length && again) ol.append(row(again, p, v, true, flashRecall));
     else if (!top.length && last && all.length > 1) ol.append(row(last, p, v, true));
     // gave up: the word they didn't get, where it would have sat
-    if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "😞")));
+    if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "🏳️")));
     for (const g of sorted) ol.append(row(g, p, v, false));
     if (together) ol.querySelector(".heads")?.children[1].after(el("span", { class: "by" }, "Who"));
     div.append(ol);
@@ -2064,7 +2064,7 @@ function duelPage(id) {
     const all = withChecks(p), f = p.finish, ol = el("ol", { "data-id": p.id });
     const last = all.reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
     if (last && all.length > 1) ol.append(row(last, p, v, true, false, false));  // (the strip's list has no Who column)
-    if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "😞")));
+    if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "🏳️")));
     for (const g of sortGuesses(all)) ol.append(row(g, p, v, false, false, false));
     if (!all.length) ol.append(el("li", { class: "more" }, "no guesses yet"));
     // the open list scrolls in its own box, and a box being dragged or gliding stops dead if it's swapped for a
