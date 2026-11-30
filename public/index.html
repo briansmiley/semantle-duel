@@ -147,6 +147,8 @@
   #lobby form { display: flex; gap: 1rem; align-items: baseline; }
   #go { font: 400 1.6rem var(--serif); border-bottom: 2px solid var(--hot); justify-self: start; }
   #go.on { color: var(--faint); border-color: var(--rule); }
+  #solo { color: var(--faint); font-style: italic; margin-left: .4rem; text-decoration: underline; text-underline-offset: 3px; }
+  #solo:hover { color: var(--ink); }
   #go[disabled] { color: var(--faint); border-color: var(--rule); cursor: default; }
 
   input.line { -webkit-appearance: none; appearance: none; border-radius: 0; background: none; border: 0; border-bottom: 1.5px solid var(--ink); padding: 4px 0; outline: none; min-width: 0; }
@@ -305,21 +307,26 @@
   #lobby .modes button, #after .modes button, #graph .modes button { color: var(--faint); border-bottom: 1.5px solid transparent; padding-bottom: 1px; }
   #lobby .modes button[aria-pressed="true"], #after .modes button[aria-pressed="true"], #graph .modes button[aria-pressed="true"] { color: var(--ink); border-color: var(--hot); }
   .modes button:disabled { cursor: default; }
-  /* a co-op round: one board, with a column for who guessed each word */
+  /* a co-op round: one board; a team (co-op's, or one that joined forces) has a column for who guessed each word */
   #board.together { grid-template-columns: minmax(0, 38rem); }
-  #board.together li { grid-template-columns: 2em minmax(0, 1fr) 5em 4.6em 8em; }
-  #board.together li .s { grid-column: 4; }
-  #board.together li .p { grid-column: 5; }
-  #board.together li.note .msg { grid-column: 3 / 6; }
-  #board.together .by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #board.together li:not(.heads) .by { color: var(--faint); font-size: .85em; }
-  #board.together li:not(.heads) .by.hint { color: var(--hot); font-style: italic; }  /* as the hint badge on a duel board */
+  #board .side.team li { grid-template-columns: 2em minmax(0, 1fr) 5em 4.6em 8em; }
+  #board .side.team li .s { grid-column: 4; }
+  #board .side.team li .p { grid-column: 5; }
+  #board .side.team li.note .msg { grid-column: 3 / 6; }
+  #board .side.team .by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #board .side.team li:not(.heads) .by { color: var(--faint); font-size: .85em; }
+  #board .side.team li:not(.heads) .by.hint { color: var(--hot); font-style: italic; }  /* as the hint badge on a duel board */
+  @media (min-width: 701px) {
+    /* a team that joined forces, in half the board: the bar goes, and the columns narrow, so the word keeps its room */
+    #board:not(.together) .side.team li { grid-template-columns: 2em minmax(0, 1fr) 3.6em 3.4em 4.8em; gap: .5em; }
+    #board:not(.together) .side.team li .p .bar { display: none; }
+  }
   .lasts { display: flex; flex-wrap: wrap; gap: .1rem 1rem; color: var(--faint); font-size: .9rem; margin: .1rem 0 .3rem; }
   .lasts b { font-weight: 400; color: var(--ink); }
   @media (max-width: 700px) {
     /* five columns on a phone: the bar goes, so the word keeps its room */
-    #board.together li { grid-template-columns: 1.4em minmax(0, 1fr) 2.9em 3.4em 3.7em; gap: .4em; }
-    #board.together li .p .bar { display: none; }
+    #board .side.team li { grid-template-columns: 1.4em minmax(0, 1fr) 2.9em 3.4em 3.7em; gap: .4em; }
+    #board .side.team li .p .bar { display: none; }
   }
 
   /* feedback */
@@ -421,7 +428,7 @@
     <p class="intro"></p>
     <div class="who"><span id="mine"><form id="nameform"><input class="line" id="name" placeholder="your name" maxlength="24" autocomplete="off"></form><span class="me"></span><button type="button" class="pencil" title="change your name" aria-label="change your name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button><button type="button" class="standbtn">stand up</button><span class="spectating">spectating</span><button type="button" class="joinbtn">sit</button></span><span class="others"></span></div>
     <div class="mode"></div>
-    <div><button id="go" disabled>ready</button><span class="wait"></span></div>
+    <div><button id="go" disabled>ready</button><span class="wait"></span><button type="button" id="solo" hidden>play solo</button></div>
   </section>
   <div id="rivals" hidden><div class="strip"></div><div class="open"></div></div>
   <section id="board" hidden></section>
@@ -485,6 +492,17 @@ function standings(v) {
   return v.players.filter((p) => p.finish).sort((a, b) => (b.finish.found - a.finish.found) || (a.finish.at - b.finish.at));
 }
 
+// A finder's place (0 if they haven't found it): a team finds it at one moment, so it shares one place.
+function placeOf(v, p) {
+  if (!p.finish?.found) return 0;
+  return 1 + new Set(v.players.filter((q) => q.finish?.found && q.finish.at < p.finish.at).map((q) => q.finish.at)).size;
+}
+
+// Who is on this player's team (co-op: the room), them included; just them if they race alone.
+function teamOf(v, p) {
+  return p.team == null ? [p] : v.players.filter((q) => q.team === p.team);
+}
+
 let remembered = null;  // the entry last saved, less its time: an update that changes none of it isn't saved again
 function remember(v) {
   const mine = v.players.find((p) => p.id === me);
@@ -493,7 +511,7 @@ function remember(v) {
   const entry = {
     id: v.id, room: v.room ?? v.id, number: v.number, mode: v.mode, others, status: v.status,
     found: mine.finish?.found ?? null,
-    place: v.status === "over" && !v.collab && mine.finish?.found ? standings(v).indexOf(mine) + 1 : null,  // co-op has no places, so no wins
+    place: v.status === "over" && !v.collab && mine.finish?.found ? placeOf(v, mine) : null,  // co-op has no places, so no wins
     secret: v.secret, time: mine.finish?.time ?? null,
     start: v.startsAt,  // when the round began (at is just when this page last saw it change)
   };
@@ -1236,6 +1254,7 @@ function duelPage(id) {
     const mine = view?.players.find((p) => p.id === me);
     if (mine) post(`${base}/ready`, { player: me, ready: !mine.ready }).then(act);
   };
+  $("#solo").onclick = () => post(`${base}/solo`, { player: me }).then(act);
   const shares = () => navigator.share && matchMedia("(hover: none)").matches;
   const shareLabel = () => { const b = $("#share"); b.textContent = b.title = shares() ? "invite" : "copy link"; };
   shareLabel();
@@ -1425,6 +1444,8 @@ function duelPage(id) {
       $("#lobby .wait").textContent = !mine?.ready ? (mine && modeChanged ? "mode changed: ready again." : "")
         : v.players.length < 2 ? "waiting for an opponent…"
         : unready.length ? `waiting for ${unready.join(", ")}…` : "";
+      // alone (and not someone's set word): no need to wait. Anyone who comes later can still sit in mid-round.
+      $("#solo").hidden = !mine || v.setter || v.players.length !== 1 || !store.get("sd-name");
     }
 
     // your own result, once you have one
@@ -1437,12 +1458,13 @@ function duelPage(id) {
       const found = standings(v).filter((p) => p.finish.found);
       banner.textContent = `${found.map((p) => p.name).join(", ")} ✓${found.length === 1 ? ` ${mmss(winner.finish.time)}` : ""}`;
     } else if (mine?.finish) {
-      const n = v.collab ? v.players.reduce((sum, p) => sum + p.guesses.length, 0) : mine.guesses.length;
-      const finder = v.collab ? v.players.find((p) => p.guesses.some((g) => g.word === v.secret)) : mine;
+      const team = teamOf(v, mine);
+      const n = team.reduce((sum, p) => sum + p.guesses.length, 0);
+      const finder = team.find((p) => p.guesses.some((g) => g.word === v.secret)) ?? mine;
       banner.replaceChildren(...(mine.finish.found
-        ? [`${raced ? ordinal(standings(v).indexOf(mine) + 1) + ": " : ""}${finder?.id === me ? "you" : finder?.name ?? "the room"} found `, el("b", {}, v.secret), " in ", el("span", { class: "num" }, `${n}`), n === 1 ? " guess" : " guesses"]
-        : !v.secret ? ["you gave up. the word shows once everyone’s done"]  // given up without a guess
-        : [v.collab ? "the room gave up. it was " : "you gave up. it was ", el("b", {}, v.secret)]));
+        ? [`${raced ? ordinal(placeOf(v, mine)) + ": " : ""}${finder?.id === me ? "you" : finder?.name ?? "the room"} found `, el("b", {}, v.secret), " in ", el("span", { class: "num" }, `${n}`), n === 1 ? " guess" : " guesses"]
+        : !v.secret ? [`${team.length > 1 ? "your team" : "you"} gave up. the word shows once everyone’s done`]  // given up without a guess
+        : [v.collab ? "the room gave up. it was " : team.length > 1 ? "your team gave up. it was " : "you gave up. it was ", el("b", {}, v.secret)]));
     }
     after(v, mine);
     record(v, mine);
@@ -1453,10 +1475,9 @@ function duelPage(id) {
     const board = $("#board");
     board.hidden = lobby;
     if (lobby) return;
-    // you first; opponents after, by standing once they finish
-    const order = standings(v);
-    const rank = (p) => (p.id === me ? -1 : p.finish ? order.indexOf(p) : 99);
-    const sides = v.collab ? [roomSide(v)] : [...v.players].sort((a, b) => rank(a) - rank(b));
+    // you (or your team) first; opponents after, by standing once they finish
+    const rank = (p) => (p.id === me ? -1 : p.finish?.found ? placeOf(v, p) : p.finish ? 50 : 99);
+    const sides = sidesOf(v).sort((a, b) => rank(a) - rank(b));
     board.classList.toggle("together", !!v.collab);
     board.classList.toggle("crowd", sides.length > 2);
     board.classList.toggle("mine", inIt);
@@ -1524,16 +1545,37 @@ function duelPage(id) {
       b.onclick = () => post(`${base}/pause`, { player: me, paused }).then(act);
       return b;
     };
-    const quit = racer && v.collab ? [" · ", ...giveUpVote(v)] : [];  // (a round can be given up while paused, so the vote stays)
-    const kids = !v.paused ? (racer ? ["·", toggle("pause", true), " · ", ...hint(v), ...quit] : [])
+    const quit = racer && mine.team != null ? [" · ", ...giveUpVote(v)] : [];  // (a round can be given up while paused, so the vote stays)
+    const join = racer && !v.collab && mine.team == null ? [" · ", ...joinForces(v)] : [];
+    const kids = !v.paused ? (racer ? ["·", toggle("pause", true), " · ", ...hint(v), ...join, ...quit] : [])
       : [`· ${pausedText(v)}`, racer ? toggle("resume", false) : "", ...quit];
     bar.replaceChildren(...kids);
   }
 
   // A hint is given to everyone still racing, once all of them have asked for it.
   const hint = (v) => vote(v, v.hintAsks ?? [], { action: "hint", label: "hint", asking: "hint asked", wants: "a hint" });
-  // In co-op, so is giving up: it ends the round for the room.
-  const giveUpVote = (v) => vote(v, v.giveUpAsks ?? [], { action: "askgiveup", label: "give up", asking: "asked to give up", wants: "to give up" });
+  // In co-op, so is giving up: it ends the round for the room. On a team that joined forces, it's the team's vote.
+  const giveUpVote = (v) => {
+    const t = v.players.find((p) => p.id === me)?.team;
+    return vote(v, v.giveUpAsks ?? [], { action: "askgiveup", label: "give up", asking: "asked to give up", wants: "to give up",
+      voters: v.players.filter((p) => p.team === t && !p.finish && (!v.voters || v.voters.includes(p.id))) });
+  };
+
+  // Racing alone: join forces, with whoever already has (or as the first, for whoever joins next). It's for the
+  // rest of the round, so it takes a second tap.
+  let joinSure = 0;
+  function joinForces(v) {
+    const team = v.players.filter((p) => p.team === v.openTeam && !p.finish).map((p) => p.name);
+    const sure = Date.now() - joinSure < 3000;
+    const b = el("button", { type: "button", title: "share every word with whoever joins forces, for the rest of the round" },
+      sure ? "sure? it’s for the round" : team.length ? "join them" : "join forces");
+    b.onclick = () => {
+      if (!sure) { joinSure = Date.now(); render(); return setTimeout(() => view && render(), 3000); }
+      joinSure = 0;
+      post(`${base}/team`, { player: me }).then(act);
+    };
+    return team.length ? [el("span", { class: "ask" }, `${team.join(", ")} joined forces`), b] : [b];
+  }
 
   // It waits only for those the server counts (still racing, heard from lately): one who left doesn't hold it up.
   function vote(v, asks, { action, label, asking, wants, voters = v.players.filter((p) => !p.finish && (!v.voters || v.voters.includes(p.id))) }) {
@@ -1605,7 +1647,7 @@ function duelPage(id) {
     const toggle = past.length ? el("button", { type: "button", class: "more", "aria-expanded": String(roundsOpen) }, head, roundsOpen ? " ▴" : " ▾") : head;
     if (past.length) toggle.onclick = () => { roundsOpen = !roundsOpen; record(v, mine); };  // (v, not view: there is none while the page moves on to a rematch)
     const line1 = el("span", {}, toggle, book.rounds ? ": " : "",
-      ...ps.flatMap(([id, p], i) => [i ? " · " : "", el("span", { class: top && p.wins === top ? "lead" : "" }, el("b", {}, id === me ? "you" : p.name), ` ${p.wins}`)]),
+      ...ps.flatMap(([id, p], i) => [i ? " · " : "", el("span", { class: top && p.wins === top ? "lead" : "" }, el("b", {}, id === me ? "you" : p.name), ` ${p.wins}`, p.teamWins ? ` (${p.teamWins} as a team)` : "")]),
       ...(book.together ? [" · ", el("b", {}, `${book.together}`), " solved together"] : []));
     const vs = ps.filter(([id]) => id !== me).map(([id, p]) => {
       const [k, flip] = me < id ? [`${me}|${id}`, false] : [`${id}|${me}`, true];
@@ -1619,7 +1661,10 @@ function duelPage(id) {
         el("a", { href: `/d/${r.id}?round` }, `round ${r.n}`),
         ` · ${r.number ? `#${r.number} · ` : ""}${r.secret} · ${startedAt(r.start)} · `,
         r.collab ? (r.winner ? "solved together" : "not solved")
-        : r.winner ? el("span", { class: r.winner.id === me ? "lead" : "" }, el("b", {}, r.winner.id === me ? "you" : r.winner.name), ` won in ${mmss(r.winner.time)}`)
+        : r.winner ? (() => {
+          const ws = [r.winner, ...(r.winner.with ?? [])];  // a team that joined forces won together
+          return el("span", { class: ws.some((w) => w.id === me) ? "lead" : "" }, ...ws.flatMap((w, i) => [i ? " + " : "", el("b", {}, w.id === me ? "you" : w.name)]), ` won in ${mmss(r.winner.time)}`);
+        })()
         : "nobody found it")),
       ...(pinned ? [el("li", {}, el("a", { href: `/d/${v.room ?? v.id}` }, "the room now →"))] : [])) : null;  // a ?round page: back to the latest
     box.replaceChildren(line1, ...(vs.length ? [el("span", {}, "you ", vs.join(" · "))] : []), ...(list ? [list] : []));
@@ -1796,17 +1841,31 @@ function duelPage(id) {
     return el("span", { class: "modes" }, opt("compete", false), opt("co-op", true));
   }
 
-  // A co-op round is one board, drawn by side() as if it were yours: everyone's guesses in one list, each
-  // knowing who made it (by). Whoever is only watching gets the same board, without the box to type in.
-  function roomSide(v) {
-    const guesses = v.players.flatMap((p) => p.guesses.map((g) => ({ ...g, by: p.id }))).sort((a, b) => a.n - b.n);
-    const checks = v.players.flatMap((p) => (p.checks ?? []).map((c, k) => ({ ...c, by: p.id, k })));  // k: its place in theirs
-    return { id: me, guesses, checks, finish: v.players[0]?.finish ?? null };
+  // The board's sides: each player racing alone, and each team of two or more (co-op: the room) as one side.
+  function sidesOf(v) {
+    const out = [], done = new Set();
+    for (const p of v.players) {
+      const team = teamOf(v, p);
+      if (team.length < 2 && !v.collab) out.push(p);
+      else if (!done.has(p.team)) { done.add(p.team); out.push(teamSide(v, team)); }
+    }
+    return out;
+  }
+
+  // A team is one board, drawn by side() as if it were one player (yours, if you're on it): its members' guesses
+  // in one list, each knowing who made it (by), numbered in the order they came (a member's words from before
+  // they joined forces among them). In co-op, whoever is only watching gets the same board, without the box to type in.
+  function teamSide(v, members) {
+    const guesses = members.flatMap((p) => p.guesses.map((g) => ({ ...g, by: p.id }))).sort((a, b) => a.at - b.at || a.n - b.n).map((g, i) => ({ ...g, num: i + 1 }));
+    const checks = members.flatMap((p) => (p.checks ?? []).map((c, k) => ({ ...c, by: p.id, k })));  // k: its place in theirs
+    const ours = v.collab || members.some((p) => p.id === me);
+    const names = [...members].sort((a, b) => (b.id === me) - (a.id === me)).map((p) => (p.id === me ? "you" : p.name));
+    return { id: ours ? me : `team:${members[0].team}`, name: v.collab ? "together" : names.join(" + "), members, team: members[0].team, guesses, checks, finish: members[0].finish ?? null };
   }
 
   // Each person's latest word (hints are nobody's).
-  function lastGuesses(v) {
-    const ps = [...v.players].sort((a, b) => (b.id === me) - (a.id === me));
+  function lastGuesses(players) {
+    const ps = [...players].sort((a, b) => (b.id === me) - (a.id === me));
     return el("div", { class: "lasts" }, ...ps.map((p) =>
       el("span", {}, el("b", {}, p.id === me ? "you" : p.name), " ", p.guesses.findLast((g) => !g.hint)?.word ?? "–")));
   }
@@ -1839,7 +1898,7 @@ function duelPage(id) {
     input.value = "";
     notes = notes.filter((n) => n.word !== word && Date.now() - n.at < 3000); recall = null;  // one that only just came back stays, to be seen
     const mineNow = view.players.find((q) => q.id === me);
-    const known = [...(view.collab ? view.players.flatMap((q) => q.guesses) : mineNow?.guesses ?? []), ...(mineNow?.checks ?? [])];
+    const known = [...(mineNow ? teamOf(view, mineNow).flatMap((q) => q.guesses) : []), ...(mineNow?.checks ?? [])];
     if (known.some((g) => g.word === word)) { notes = []; recall = word; flashRecall = true; return render(); }  // notes would hide its "already guessed" row
     if (pending.includes(word)) return render();
     pending.push(word); render();
@@ -1860,16 +1919,18 @@ function duelPage(id) {
     const best = p.guesses.reduce((m, g) => Math.max(m, g.score), -Infinity);
     const n = p.guesses.length;
     const f = p.finish;
-    const place = f?.found ? standings(v).indexOf(p) + 1 : 0;
-    const div = el("div", { class: "side" + (mine ? " me" : "") + (f?.found ? " found" : "") + (place === 1 ? " first" : ""), "data-id": p.id });
+    const together = !!p.members;  // a team's side
+    const place = placeOf(v, p);
+    const div = el("div", { class: "side" + (mine ? " me" : "") + (together ? " team" : "") + (f?.found ? " found" : "") + (place === 1 ? " first" : ""), "data-id": p.id });
     div.append(el("h2", {},
-      el("span", { class: "name" }, v.collab ? "together" : mine ? "you" : p.name),
+      el("span", { class: "name" }, together ? p.name : mine ? "you" : p.name),
       el("span", { class: "stat num" },
         f?.found ? `${v.collab ? "found" : ordinal(place)} · ${mmss(f.time)} · ${n}`
         : f ? `gave up · ${n}`
         : n ? `${n} · ${best.toFixed(2)}` : ""),
     ));
-    if (v.collab) div.append(lastGuesses(v));
+    if (together && mine) div.append(lastGuesses(p.members));  // (someone else's team's words are hidden)
+    else if (p.team != null && !f) div.append(el("div", { class: "lasts" }, mine ? "you joined forces: whoever joins next shares your list" : "joined forces: join them to share lists"));
 
     // racing: guess; finished: keep checking words, just for their scores
     if (mine && v.players.some((q) => q.id === me) && (v.status === "playing" || v.status === "over")) {
@@ -1879,7 +1940,7 @@ function duelPage(id) {
       input.placeholder = f ? "check a word" : v.paused ? pausedText(v) : "type a guess";
       input.disabled = submit.disabled = hold;
       submit.textContent = f ? "check" : "guess";
-      quit.hidden = !!(f || v.collab);  // (co-op: giving up is a vote, up by the clock)
+      quit.hidden = !!(f || v.players.find((q) => q.id === me)?.team != null);  // (co-op, or a team: giving up is a vote, up by the clock)
       div.append(form.isConnected ? spot : form);
     } else if (!mine && v.players.length === 2 && v.players.some((q) => q.id === me) && (v.status === "playing" || v.status === "over")) {
       // side by side: an empty stand-in for the box, so both lists start at the same height
@@ -1911,7 +1972,7 @@ function duelPage(id) {
     // gave up: the word they didn't get, where it would have sat
     if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "🏳️")));
     for (const g of sorted) ol.append(row(g, p, v, false));
-    if (v.collab) ol.querySelector(".heads")?.children[1].after(el("span", { class: "by" }, "Who"));
+    if (together) ol.querySelector(".heads")?.children[1].after(el("span", { class: "by" }, "Who"));
     div.append(ol);
     if (spot.parentNode !== div) return div;
     // the box is on the page already: its side stays too, and only what's round the box is swapped
@@ -1978,14 +2039,14 @@ function duelPage(id) {
     if (box.hidden) return;
     const order = standings(v);
     const best = (p) => p.guesses.reduce((b, g) => (!b || g.score > b.score ? g : b), null);
-    const key = (p) => (p.finish?.found ? order.indexOf(p) - 1e6 : p.finish ? 1e6 : -(best(p)?.score ?? -1e3));
+    const key = (p) => (p.finish?.found ? placeOf(v, p) - 1e6 : p.finish ? 1e6 : -(best(p)?.score ?? -1e3));
     const sorted = [...others].sort((a, b) => key(a) - key(b));
     if (openRival && !others.some((p) => p.id === openRival)) openRival = null;
     const lead = sorted[0], mine = best(v.players.find((q) => q.id === me) ?? { guesses: [] });
     $("#rivals .strip").replaceChildren(...sorted.map((p) => {
       const f = p.finish, b = best(p), last = withChecks(p).reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
-      const place = f?.found ? order.indexOf(p) + 1 : 0;
-      const fresh = last && seen !== null && !seen.has(`${p.id}:${last.check ? `c${last.k}` : last.n}`);
+      const place = placeOf(v, p);
+      const fresh = last && seen !== null && !seen.has(`${last.by ?? p.id}:${last.check ? `c${last.k}` : last.n}`);
       const first = place === 1 || (!f && !order.some((q) => q.finish?.found) && p === lead && b && b.score > (mine?.score ?? -Infinity));
       const chip = el("button", { type: "button", class: ["chip", openRival === p.id && "on", fresh && "fresh", first && "first", f?.found && "found"].filter(Boolean).join(" ") },
         el("span", { class: "name" }, p.name),
@@ -2002,9 +2063,9 @@ function duelPage(id) {
     if (!p) return box2.replaceChildren();
     const all = withChecks(p), f = p.finish, ol = el("ol", { "data-id": p.id });
     const last = all.reduce((a, g) => (!a || g.at >= a.at ? g : a), null);
-    if (last && all.length > 1) ol.append(row(last, p, v, true));
+    if (last && all.length > 1) ol.append(row(last, p, v, true, false, false));  // (the strip's list has no Who column)
     if (f && !f.found && v.secret) ol.append(el("li", { class: "missed", "data-key": `${p.id}:missed` }, el("span", { class: "n" }, ""), el("span", { class: "w" }, v.secret), el("span", { class: "s num" }, "100.00"), el("span", { class: "p" }, "🏳️")));
-    for (const g of sortGuesses(all)) ol.append(row(g, p, v, false));
+    for (const g of sortGuesses(all)) ol.append(row(g, p, v, false, false, false));
     if (!all.length) ol.append(el("li", { class: "more" }, "no guesses yet"));
     // the open list scrolls in its own box, and a box being dragged or gliding stops dead if it's swapped for a
     // new one; so while the same rival stays open only what's in it is redrawn (a different rival starts at the top)
@@ -2013,18 +2074,18 @@ function duelPage(id) {
     else box2.replaceChildren(ol);
   }
 
-  function row(g, p, v, isLatest, isAgain = false) {
+  function row(g, p, v, isLatest, isAgain = false, who = !!p.members) {
     const key = g.check ? `c${g.k}` : g.n;
-    const owner = g.by ?? p.id;  // on a co-op board, whoever guessed this one
+    const owner = g.by ?? p.id;  // on a team's board, whoever guessed this one
     const fresh = (isLatest || p.guesses.length === 1) && seen !== null && !seen.has(`${owner}:${key}`);
     // yours lands quietly (the score fades in); someone else's gets a highlight
     const lands = fresh && owner === me;
     // (the latest, once it's scored, is the row that was waiting for it: see glide)
     const li = el("li", { "data-key": isLatest ? `${p.id}:latest` : `${owner}:${key}`, "data-from": isLatest && owner === me ? `${p.id}:pending:${g.word}` : null, class: [isLatest && "latest", lands && "landed", fresh && !lands && "fresh", isAgain && "again", g.shared && "shared", g.check && "check", v.secret && g.word === v.secret && "secret"].filter(Boolean).join(" ") });
     li.append(
-      el("span", { class: "n num", "data-tip": [g.time != null && `at ${mmss(g.time)}`, g.shared && "guessed by someone else too"].filter(Boolean).join(" · ") }, g.check ? "·" : g.n),
-      wordOf(g, p, g.hint && !v.collab ? tag("hint") : g.check ? tag("after") : ""),
-      ...(v.collab ? [el("span", { class: g.hint ? "by hint" : "by" }, g.hint ? "hint" : owner === me ? "you" : v.players.find((q) => q.id === owner)?.name ?? "")] : []),
+      el("span", { class: "n num", "data-tip": [g.time != null && `at ${mmss(g.time)}`, g.shared && "guessed by someone else too"].filter(Boolean).join(" · ") }, g.check ? "·" : g.num ?? g.n),
+      wordOf(g, p, g.hint && !p.members ? tag("hint") : g.check ? tag("after") : ""),
+      ...(who ? [el("span", { class: g.hint ? "by hint" : "by" }, g.hint ? "hint" : owner === me ? "you" : v.players.find((q) => q.id === owner)?.name ?? "")] : []),
       el("span", { class: "s num", style: `color:${heat(g)}` }, g.score.toFixed(2)),
       proximity(g),
     );

@@ -384,10 +384,15 @@ async function handle(req, res) {
     }
   } else if (action === "giveup") {
     duel.giveUp(player, now);
+  } else if (action === "team") {
+    duel.joinTeam(player, now);
   } else if (action === "askgiveup") {
     duel.askGiveUp(player, !!msg.want, now, voters(room, now));
   } else if (action === "collab") {
     duel.setCollab(player, !!msg.collab, now);
+  } else if (action === "solo") {
+    duel.startSolo(player, now);
+    setTimeout(() => broadcast(room), duel.startsAt - now + 10);
   } else if (action === "ready") {
     if (duel.setReady(player, !!msg.ready, now)) setTimeout(() => broadcast(room), duel.startsAt - now + 10);
   } else if (action === "rematch") {
@@ -464,7 +469,7 @@ setInterval(() => {
   }
 }, 5_000).unref();
 
-/** A hint or co-op give-up everyone still counted has asked for goes through, without anyone asking again. Also
+/** A hint, or a co-op (or team's) give-up, everyone still counted has asked for goes through, without anyone asking again. Also
  * rebroadcasts when who counts changes, so pages stop waiting on (or start waiting on) the right people. */
 async function settleVotes(room, now) {
   const { duel } = room;
@@ -472,7 +477,8 @@ async function settleVotes(room, now) {
   const key = vs.map((p) => p.id).join();
   const moved = room.voterKey !== undefined && key !== room.voterKey;
   room.voterKey = key;
-  if (duel.collab && allAsked(duel.giveUpAsks, vs)) duel.finishAll(false, now);
+  const team = duel.teamVoters(now, vs);
+  if (allAsked(duel.giveUpAsks, team)) duel.finishTeam(team[0], false, now);
   else if (!duel.pause() && !room.hinting && allAsked(duel.hintAsks, vs)) await grantHint(room).catch((e) => { console.error(e); duel.hintAsks = []; });  // no retrying every 5s
   else { if (moved) broadcast(room); return; }
   await save(duel);
