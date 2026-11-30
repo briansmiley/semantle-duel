@@ -147,6 +147,8 @@
   #lobby form { display: flex; gap: 1rem; align-items: baseline; }
   #go { font: 400 1.6rem var(--serif); border-bottom: 2px solid var(--hot); justify-self: start; }
   #go.on { color: var(--faint); border-color: var(--rule); }
+  #solo { color: var(--faint); font-style: italic; margin-left: .4rem; text-decoration: underline; text-underline-offset: 3px; }
+  #solo:hover { color: var(--ink); }
   #go[disabled] { color: var(--faint); border-color: var(--rule); cursor: default; }
 
   input.line { -webkit-appearance: none; appearance: none; border-radius: 0; background: none; border: 0; border-bottom: 1.5px solid var(--ink); padding: 4px 0; outline: none; min-width: 0; }
@@ -426,7 +428,7 @@
     <p class="intro"></p>
     <div class="who"><span id="mine"><form id="nameform"><input class="line" id="name" placeholder="your name" maxlength="24" autocomplete="off"></form><span class="me"></span><button type="button" class="pencil" title="change your name" aria-label="change your name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></button><button type="button" class="standbtn">stand up</button><span class="spectating">spectating</span><button type="button" class="joinbtn">sit</button></span><span class="others"></span></div>
     <div class="mode"></div>
-    <div><button id="go" disabled>ready</button><span class="wait"></span></div>
+    <div><button id="go" disabled>ready</button><span class="wait"></span><button type="button" id="solo" hidden>play solo</button></div>
   </section>
   <div id="rivals" hidden><div class="strip"></div><div class="open"></div></div>
   <section id="board" hidden></section>
@@ -1252,6 +1254,7 @@ function duelPage(id) {
     const mine = view?.players.find((p) => p.id === me);
     if (mine) post(`${base}/ready`, { player: me, ready: !mine.ready }).then(act);
   };
+  $("#solo").onclick = () => post(`${base}/solo`, { player: me }).then(act);
   const shares = () => navigator.share && matchMedia("(hover: none)").matches;
   const shareLabel = () => { const b = $("#share"); b.textContent = b.title = shares() ? "invite" : "copy link"; };
   shareLabel();
@@ -1441,6 +1444,8 @@ function duelPage(id) {
       $("#lobby .wait").textContent = !mine?.ready ? (mine && modeChanged ? "mode changed: ready again." : "")
         : v.players.length < 2 ? "waiting for an opponent…"
         : unready.length ? `waiting for ${unready.join(", ")}…` : "";
+      // alone (and not someone's set word): no need to wait. Anyone who comes later can still sit in mid-round.
+      $("#solo").hidden = !mine || v.setter || v.players.length !== 1 || !store.get("sd-name");
     }
 
     // your own result, once you have one
