@@ -1876,10 +1876,12 @@ function duelPage(id) {
       const hold = !!v.paused && !f;
       if (hold && input.value) { held = input.value; input.value = ""; }
       else if (!hold && held != null) { if (!input.value) input.value = held; held = null; }
-      input.placeholder = f ? "check a word" : v.paused ? pausedText(v) : "type a guess";
-      input.disabled = submit.disabled = hold;
-      submit.textContent = f ? "check" : "guess";
-      quit.hidden = !!(f || v.collab);  // (co-op: giving up is a vote, up by the clock)
+      // written only when they change, so a redraw while you type leaves the box and its buttons untouched
+      const set = (e, k, to) => { if (e[k] !== to) e[k] = to; };
+      set(input, "placeholder", f ? "check a word" : v.paused ? pausedText(v) : "type a guess");
+      set(input, "disabled", hold); set(submit, "disabled", hold);
+      set(submit, "textContent", f ? "check" : "guess");
+      set(quit, "hidden", !!(f || v.collab));  // (co-op: giving up is a vote, up by the clock)
       div.append(form.isConnected ? spot : form);
     } else if (!mine && v.players.length === 2 && v.players.some((q) => q.id === me) && (v.status === "playing" || v.status === "over")) {
       // side by side: an empty stand-in for the box, so both lists start at the same height
