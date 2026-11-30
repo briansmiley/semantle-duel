@@ -3,6 +3,8 @@
 // doesn't stop anyone else. The duel is over once everyone has finished.
 // A co-op round (`collab`) is the room working together: one list of words, each still stored with whoever
 // guessed it; finding the word finishes everyone, and giving up takes everyone's vote.
+// In a race, players can join forces mid-round: a team plays as a co-op round does, among its members only. There is
+// one team open at a time; once it finishes (found it, or voted to give up), the rest still racing can make another.
 
 const COUNTDOWN_MS = 3000;
 export const MAX_PLAYERS = 8;
@@ -16,7 +18,7 @@ export const AWAY_MS = Number(process.env.AWAY_MS ?? 90_000);
 /** @typedef {{at:number, found:boolean}} Finish */
 /** @typedef {{from:number, to:number|null, by:string|null}} Pause  by: who pressed pause, or null when everyone left */
 /** @typedef {{by:string, puzzle?:number, mode?:string, collab:boolean, avoid?:string[], asks:string[]}} Rematch  proposed, not yet made; asks: who has said yes */
-/** @typedef {{id:string, name:string, guesses:Guess[], finish:Finish|null, ready?:boolean, checks?:Check[], key?:string}} Player  ready: in the lobby, said they are set to go; key: the hash of their browser's private key */
+/** @typedef {{id:string, name:string, guesses:Guess[], finish:Finish|null, ready?:boolean, checks?:Check[], key?:string, team?:number, teamAt?:number}} Player  ready: in the lobby, said they are set to go; key: the hash of their browser's private key; team, teamAt: which team they joined mid-race, and when (for good: there's no leaving) */
 
 export class Duel {
   /** @param {string} id @param {{number:number|null, secret:string, mode?:"random"|"set"}} puzzle  number: Semantle's, if it's one of theirs; null for our own words and set ones */
@@ -36,7 +38,29 @@ export class Duel {
     /** @type {Record<string, number>} when each player was last heard from */ this.seen = Object.create(null);
     /** @type {string[]} players asking for a hint; given once everyone still racing has asked */ this.hintAsks = [];
     /** how this round is played, whatever the word's source (puzzle.mode): racing, or the room together */ this.collab = false;
-    /** @type {string[]} co-op: players asking to give up; the round ends once everyone still racing has asked */ this.giveUpAsks = [];
+    /** @type {string[]} co-op or a team: its players asking to give up; it ends once every one of them still racing has asked */ this.giveUpAsks = [];
+    /** the team a player joining forces joins: the one before it has finished */ this.openTeam = 0;
+  }
+
+  /** Which team they're on (a co-op round is one team, 0), or null racing alone. */
+  teamOf(p) {
+    return this.collab ? 0 : p?.team ?? null;
+  }
+
+  /** Who is on this player's team, them included; just them if they're on none. */
+  teammates(p) {
+    const t = this.teamOf(p);
+    return t === null ? [p] : [...this.players.values()].filter((q) => this.teamOf(q) === t);
+  }
+
+  /** Join forces, mid-race: from now on their list is the open team's, and theirs is its. */
+  joinTeam(playerId, now) {
+    if (this.collab) throw new DuelError("it's co-op already");
+    if (!this.racing(playerId, now)) throw new DuelError("not playing");
+    const p = this.players.get(playerId);
+    if (p.team !== undefined) return;
+    p.team = this.openTeam;
+    p.teamAt = now;
   }
 
   /** The open pause, if the clock is stopped. */
@@ -174,14 +198,9 @@ export class Duel {
     for (const p of this.players.values()) p.ready = false;
   }
 
-  /** Every guess in the room, whoever made it. */
-  roomGuesses() {
-    return [...this.players.values()].flatMap((p) => p.guesses);
-  }
-
-  /** The words that count as already guessed for this player: the room's, in co-op. */
+  /** The words that count as already guessed for this player: their team's (in co-op, the room's). */
   taken(p) {
-    return this.collab ? this.roomGuesses() : p.guesses;
+    return this.teammates(p).flatMap((q) => q.guesses);
   }
 
   /** Why this player can't guess this word right now, or null if they can. */
@@ -234,13 +253,18 @@ export class Duel {
     return all;
   }
 
-  /** Co-op: ask to give up (or stop asking). Once everyone still racing (or of `voters`) has asked, the round ends for all. */
+  /** Of `voters` (default: everyone still racing), those on the team still racing: who a give-up on it waits for. */
+  teamVoters(now, voters = this.racers(now)) {
+    return voters.filter((p) => this.teamOf(p) === (this.collab ? 0 : this.openTeam));
+  }
+
+  /** Co-op or a team: ask to give up (or stop asking). Once all of the team still racing (of `voters`) has asked, it ends for them. */
   askGiveUp(playerId, want, now, voters) {
-    if (!this.collab) throw new DuelError("not a co-op round");
     if (!this.racing(playerId, now)) throw new DuelError("not playing");
-    const [asks, all] = this.vote(this.giveUpAsks, playerId, want, now, voters);
+    if (this.teamOf(this.players.get(playerId)) === null) throw new DuelError("not on a team");
+    const [asks, all] = this.vote(this.giveUpAsks, playerId, want, now, this.teamVoters(now, voters));
     this.giveUpAsks = asks;
-    if (all) this.finishAll(false, now);
+    if (all) this.finishTeam(this.players.get(playerId), false, now);
   }
 
   /**
@@ -271,22 +295,32 @@ export class Duel {
     this.giveUpAsks = [];
   }
 
+  /** This player's team (co-op: the room) finishes at this moment; another can be made from whoever is still racing. */
+  finishTeam(p, found, now) {
+    if (this.collab) return this.finishAll(found, now);
+    for (const q of this.teammates(p)) q.finish ??= { at: now, found };
+    this.giveUpAsks = [];
+    this.openTeam++;
+    const open = this.pause();
+    if (open && [...this.players.values()].every((q) => q.finish)) open.to = now;
+  }
+
   /** The best rank among those still racing (0 if none is in the top 1000): a hint is for them, so it ignores anyone who has solved or given up. Racers can't hold the secret, since guessing it finishes them (co-op: the whole room). */
   bestRank(now) {
     return Math.max(0, ...this.racers(now).flatMap((p) => p.guesses.map((g) => g.rank ?? 0)));
   }
 
-  /** Everyone still racing gets this word as a guess; in co-op, the room's one list gets it once. */
+  /** Everyone still racing gets this word as a guess; a team's one list (in co-op, the room's) gets it once. */
   giveHint(word, { score, rank }, now) {
-    if (this.collab) {
-      const holder = this.racers(now)[0];  // a hint is nobody's; it has to be stored with someone
-      if (holder && !this.roomGuesses().some((g) => g.word === word)) holder.guesses.push({ n: this.roomGuesses().length + 1, word, score, rank, at: now, hint: true });
-      this.hintAsks = [];
-      return;
-    }
+    const done = new Set();  // teams given it
     for (const p of this.racers(now)) {
-      if (p.guesses.some((g) => g.word === word)) continue;
-      p.guesses.push({ n: p.guesses.length + 1, word, score, rank, at: now, hint: true });
+      const t = this.teamOf(p);
+      if (t !== null && done.has(t)) continue;
+      done.add(t);
+      // a hint is nobody's; on a team it's stored with whoever comes first
+      const list = this.taken(p);
+      if (list.some((g) => g.word === word)) continue;
+      p.guesses.push({ n: list.length + 1, word, score, rank, at: now, hint: true });
     }
     this.hintAsks = [];
   }
@@ -298,12 +332,13 @@ export class Duel {
     const p = this.players.get(playerId);
     p.guesses.push({ n: this.taken(p).length + 1, word, score, rank, at: now });
     if (word !== this.puzzle.secret) return;
-    if (this.collab) this.finishAll(true, now);
+    if (this.teamOf(p) !== null) this.finishTeam(p, true, now);
     else p.finish = { at: now, found: true };
   }
 
   giveUp(playerId, now) {
     if (this.collab) throw new DuelError("the room votes to give up");
+    if (this.teamOf(this.players.get(playerId)) !== null) throw new DuelError("your team votes to give up");
     const p = this.players.get(playerId);
     if (!p || p.finish || this.status(now) !== "playing") throw new DuelError("not playing");
     p.finish = { at: now, found: false };
@@ -319,7 +354,8 @@ export class Duel {
     const reveal = status === "over" || this.setter?.id === viewerId || (!!viewer?.finish && (viewer.finish.found || viewer.guesses.some((g) => !g.hint)));
     const ended = status === "over" ? this.endedAt() : now;
     const open = this.pause();
-    const mine = new Set(viewer?.guesses.map((g) => g.word));
+    const mine = new Set(viewer ? this.taken(viewer).map((g) => g.word) : []);  // a team's words are each member's
+    const team = viewer ? new Set(this.teammates(viewer)) : new Set();
     const host = this.players.get(this.host);
     return {
       id: this.id,
@@ -336,6 +372,7 @@ export class Duel {
       paused: open ? { by: open.by, from: open.from } : null,
       hintAsks: status === "playing" ? this.hintAsks.filter((id) => !this.players.get(id)?.finish) : [],
       giveUpAsks: status === "playing" ? this.giveUpAsks.filter((id) => !this.players.get(id)?.finish) : [],
+      openTeam: this.openTeam,
       secret: reveal ? this.puzzle.secret : null,
       max: MAX_PLAYERS,
       next: this.next,
@@ -346,11 +383,13 @@ export class Duel {
         id: p.id,
         name: p.name,
         ready: !!p.ready,
+        team: this.teamOf(p),
+        teamAt: p.teamAt == null ? null : this.elapsed(p.teamAt),  // when they joined forces, on the round's clock
         finish: p.finish && { ...p.finish, time: this.elapsed(p.finish.at) },
         guesses: p.guesses.map((g) => ({
           n: g.n,
           // an opponent's word shows once you've guessed it too
-          word: reveal || this.collab || p.id === viewerId || g.hint || mine.has(g.word) ? g.word : null,
+          word: reveal || team.has(p) || g.hint || mine.has(g.word) ? g.word : null,
           score: g.score,
           rank: g.rank,
           at: g.at,
@@ -365,7 +404,7 @@ export class Duel {
   }
 
   toJSON() {
-    return { id: this.id, puzzle: this.puzzle, players: [...this.players.values()], startsAt: this.startsAt, createdAt: this.createdAt, next: this.next, rematch: this.rematch, room: this.room, setter: this.setter, host: this.host, pauses: this.pauses, seen: this.seen, hintAsks: this.hintAsks, collab: this.collab, giveUpAsks: this.giveUpAsks };
+    return { id: this.id, puzzle: this.puzzle, players: [...this.players.values()], startsAt: this.startsAt, createdAt: this.createdAt, next: this.next, rematch: this.rematch, room: this.room, setter: this.setter, host: this.host, pauses: this.pauses, seen: this.seen, hintAsks: this.hintAsks, collab: this.collab, giveUpAsks: this.giveUpAsks, openTeam: this.openTeam };
   }
 
   static fromJSON(o) {
@@ -382,6 +421,7 @@ export class Duel {
     d.hintAsks = o.hintAsks ?? [];
     d.collab = !!o.collab;
     d.giveUpAsks = o.giveUpAsks ?? [];
+    d.openTeam = o.openTeam ?? 0;
     // duels saved before players finished separately: the winner had found it
     if (o.won) {
       const w = d.players.get(o.won.player);
@@ -395,12 +435,14 @@ export class Duel {
 /**
  * A room's record over its finished rounds: each player's wins (found it first) and rounds played,
  * and for each pair who played the same round, who placed higher (finding it beats giving up; a faster
- * find beats a slower one; both giving up counts for neither). Co-op rounds are in none of that: they only
- * add to `together`, the words the room has solved as a room. `past` is those finished rounds themselves, co-op
- * too, for the page's list of them: which round of the room, its word, when it started, who found it first.
+ * find beats a slower one; both giving up counts for neither). A team that joined forces finds it at one
+ * moment, so its members share a place: tied with each other, and each gets the win if it was first (`teamWins`
+ * counts those). Co-op rounds are in none of that: they only add to `together`, the words the room has solved
+ * as a room. `past` is those finished rounds themselves, co-op too, for the page's list of them: which round of
+ * the room, its word, when it started, who found it first (and `with`, the rest of their team).
  * @param {Duel[]} rounds in order
- * @returns {{rounds:number, together:number, players:Record<string,{name:string, wins:number, played:number}>, h2h:Record<string,[number,number]>,
- *   past:{id:string, n:number, number:number|null, secret:string, collab:boolean, start:number, winner:{id:string, name:string, time:number}|null}[]}}
+ * @returns {{rounds:number, together:number, players:Record<string,{name:string, wins:number, teamWins:number, played:number}>, h2h:Record<string,[number,number]>,
+ *   past:{id:string, n:number, number:number|null, secret:string, collab:boolean, start:number, winner:{id:string, name:string, time:number, with:{id:string, name:string}[]}|null}[]}}
  *   h2h is keyed "a|b" with a < b: [a's wins, b's wins]
  */
 export function tally(rounds, now) {
@@ -410,20 +452,28 @@ export function tally(rounds, now) {
     if (d.status(now) !== "over") continue;  // (so a round still running never gives its word to `past`)
     const ps = [...d.players.values()];
     const found = ps.filter((p) => p.finish?.found).sort((a, b) => a.finish.at - b.finish.at);
+    // the first find: whoever made it, with the rest of their team (a co-op room's is everyone)
+    const finder = found[0] && (d.teammates(found[0]).find((p) => p.guesses.some((g) => g.word === d.puzzle.secret)) ?? found[0]);
+    const firsts = found.filter((p) => p.finish.at === found[0].finish.at);
     past.push({ id: d.id, n: i + 1, number: d.puzzle.number, secret: d.puzzle.secret, collab: d.collab, start: d.startsAt,
-      winner: found[0] ? { id: found[0].id, name: found[0].name, time: d.elapsed(found[0].finish.at) } : null });
+      winner: finder ? { id: finder.id, name: finder.name, time: d.elapsed(finder.finish.at),
+        with: d.collab ? [] : d.teammates(finder).filter((p) => p !== finder).map((p) => ({ id: p.id, name: p.name })) } : null });
     if (d.collab) {
       if (found.length) together++;
       continue;
     }
     n++;
     for (const p of ps) {
-      players[p.id] ??= { name: p.name, wins: 0, played: 0 };
+      players[p.id] ??= { name: p.name, wins: 0, teamWins: 0, played: 0 };
       players[p.id].name = p.name;  // the latest
       players[p.id].played++;
     }
-    if (found[0]) players[found[0].id].wins++;
-    const place = (p) => (p.finish?.found ? found.indexOf(p) : Infinity);
+    for (const p of firsts) {
+      players[p.id].wins++;
+      if (d.teammates(p).length > 1) players[p.id].teamWins++;
+    }
+    // finding it at the same moment (a team does) is the same place
+    const place = (p) => (p.finish?.found ? found.findIndex((q) => q.finish.at === p.finish.at) : Infinity);
     for (const a of ps) for (const b of ps) {
       if (a.id >= b.id || place(a) === place(b)) continue;
       (h2h[`${a.id}|${b.id}`] ??= [0, 0])[place(a) < place(b) ? 0 : 1]++;
