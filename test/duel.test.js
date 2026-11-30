@@ -134,3 +134,32 @@ test("a race nobody teamed up in keeps its record", () => {
   assert.deepEqual(r.h2h["a|b"], [0, 1]);
   assert.deepEqual(r.past[0].winner.with, []);
 });
+
+test("alone in the lobby, a player can start solo; it plays as plain Semantle and others can still sit in", () => {
+  let t = 1000;
+  const d = new Duel("d1", { number: null, secret: "apple" }, t);
+  d.join("a", "A", t);
+  assert.throws(() => d.start(t), DuelError);
+  assert.throws(() => d.startSolo("b", t), DuelError);  // not in it
+  d.startSolo("a", t);
+  t += 5000;
+  assert.equal(d.status(t), "playing");
+  assert.throws(() => d.startSolo("a", t), DuelError);
+  d.join("b", "B", t);  // late, on the same clock
+  d.guess("a", "apple", WIN, (t += 1000));
+  assert.equal(d.status(t), "playing");  // b is still at it
+  d.giveUp("b", (t += 1000));
+  assert.equal(d.status(t), "over");
+});
+
+test("no solo start with others in the lobby, or on a set word", () => {
+  const d = new Duel("d1", { number: null, secret: "apple" }, 1000);
+  d.join("a", "A", 1000);
+  d.join("b", "B", 1000);
+  assert.throws(() => d.startSolo("a", 1000), DuelError);
+  const set = new Duel("d2", { number: null, secret: "apple", mode: "set" }, 1000);
+  set.setter = { id: "s", name: "S" };
+  set.join("a", "A", 1000);
+  assert.throws(() => set.startSolo("a", 1000), DuelError);
+  assert.equal(set.status(1000), "lobby");
+});

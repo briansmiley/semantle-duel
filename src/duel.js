@@ -180,6 +180,16 @@ export class Duel {
     this.startsAt = now + COUNTDOWN_MS;
   }
 
+  /** The only one in the lobby starts without waiting: plain Semantle, on a clock others can still join late. Not
+   * with a set word: its setter is there to watch someone else find it. */
+  startSolo(playerId, now) {
+    if (!this.players.has(playerId)) throw new DuelError("not in this duel");
+    if (this.status(now) !== "lobby") throw new DuelError("already started");
+    if (this.setter) throw new DuelError("a set word needs someone to find it");
+    if (this.players.size !== 1) throw new DuelError("there are others here: ready up");
+    this.startsAt = now + COUNTDOWN_MS;
+  }
+
   /** Ready (or not) in the lobby. Once everyone (two or more) is ready the countdown starts; returns true if it did. */
   setReady(playerId, ready, now) {
     const p = this.players.get(playerId);

@@ -390,6 +390,9 @@ async function handle(req, res) {
     duel.askGiveUp(player, !!msg.want, now, voters(room, now));
   } else if (action === "collab") {
     duel.setCollab(player, !!msg.collab, now);
+  } else if (action === "solo") {
+    duel.startSolo(player, now);
+    setTimeout(() => broadcast(room), duel.startsAt - now + 10);
   } else if (action === "ready") {
     if (duel.setReady(player, !!msg.ready, now)) setTimeout(() => broadcast(room), duel.startsAt - now + 10);
   } else if (action === "rematch") {
