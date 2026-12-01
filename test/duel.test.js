@@ -163,3 +163,12 @@ test("no solo start with others in the lobby, or on a set word", () => {
   assert.throws(() => set.startSolo("a", 1000), DuelError);
   assert.equal(set.status(1000), "lobby");
 });
+
+test("alone, asking for a rematch is everyone's yes: it's agreed at once", () => {
+  const d = new Duel("d1", { number: null, secret: "apple" }, 1000);
+  d.join("a", "A", 1000);
+  d.startSolo("a", 1000);
+  d.giveUp("a", 5000);
+  const pick = { puzzle: undefined, mode: "random", collab: false };
+  assert.deepEqual(d.askRematch("a", true, pick, 6000), { by: "a", ...pick, asks: ["a"] });
+});

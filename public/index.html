@@ -614,14 +614,16 @@ function openList(rooms) {
 }
 
 const VOICE_INTO = "sd-voice-into";  // sessionStorage: "<duel id>|<when>": this tab was in voice in that duel when its page went (a reload)
+const SOLO_INTO = "sd-solo-into";  // sessionStorage: a round this tab asked for as a solo player's new game: its lobby starts solo
 
 // Propose a rematch of a finished duel on this puzzle; whoever asks first sets it, and it's made once every player
 // has said yes. Nobody is moved off the finished round: returns its view, with the proposal in it (someone else's,
-// still to be answered, if they asked first).
+// still to be answered, if they asked first). Alone, your yes is everyone's: it's made at once, and starts solo.
 async function rematch(id, puzzle, button, mode, collab) {
   button.disabled = true;
   const r = await post(`/d/${id}/rematch`, { player: me, puzzle, mode, collab, avoid: mode === "random" ? playedWords() : undefined });
   if (!r.view) { button.disabled = false; oops(r.error); }
+  else if (r.view.next && r.view.players.length === 1) try { sessionStorage.setItem(SOLO_INTO, r.view.next); } catch {}
   return r.view;
 }
 
@@ -1446,6 +1448,13 @@ function duelPage(id) {
         : unready.length ? `waiting for ${unready.join(", ")}…` : "";
       // alone (and not someone's set word): no need to wait. Anyone who comes later can still sit in mid-round.
       $("#solo").hidden = !mine || v.setter || v.players.length !== 1 || !store.get("sd-name");
+      // a solo player's new game: once seated, straight on into it (unless someone else has sat in meanwhile)
+      let soloInto = null;
+      try { soloInto = sessionStorage.getItem(SOLO_INTO); } catch {}
+      if (soloInto === v.id && mine) {
+        sessionStorage.removeItem(SOLO_INTO);
+        if (!$("#solo").hidden) post(`${base}/solo`, { player: me }).then(act);
+      }
     }
 
     // your own result, once you have one
@@ -1672,26 +1681,28 @@ function duelPage(id) {
 
   // The rematch picker, a row of its own: compete or co-op | a random word, today's, the archive. Once proposed (`on`:
   // which was picked), it's shown as it was left, nothing clickable, the pick lit, and `then` (the vote) after it.
-  function picker(v, collab, on, puzzle, then = []) {
+  function picker(v, collab, on, puzzle, then = [], solo = false) {
     const choice = (tag, label, key, propose) => {
       const b = el(tag, tag === "a" && !on ? { href: propose } : { type: "button", "aria-pressed": String(on === key) }, label);
       if (tag === "button") { b.disabled = !!on; if (!on) b.onclick = async () => { const [puzzle, mode] = await propose(); rematch(v.id, puzzle, b, mode, collab).then((nv) => nv && apply(nv)); }; }
       return b;
     };
-    return el("div", { class: "row" }, modeToggle(collab, on ? null : (c) => { nextCollab = c; render(); }), el("span", { class: "pick" },
-      el("span", { "aria-hidden": "true" }, "|"),
+    // alone, compete or co-op means nothing: just the puzzles
+    return el("div", { class: "row" }, solo ? "" : modeToggle(collab, on ? null : (c) => { nextCollab = c; render(); }), el("span", { class: "pick" },
+      solo ? "" : el("span", { "aria-hidden": "true" }, "|"),
       choice("button", "a random word", "random", async () => [undefined, "random"]),
       today && (today !== v.number || on === "today") ? choice("button", "today’s", "today", async () => [today]) : "",
       on ? (on === "archive" ? choice("button", `#${puzzle}`, "archive") : choice("button", "the archive", "")) : choice("a", "the archive", "", `/archive?rematch=${v.id}&collab=${collab ? 1 : 0}`),
     ), ...then);
   }
 
-  // once you're done: rematch (same opponents, a puzzle of your choosing) or home
+  // once you're done: rematch (same opponents, a puzzle of your choosing) or home; alone, a new game, which needs no vote
   function after(v, mine) {
     const nav = $("#after");
     nav.hidden = !(mine ? mine.finish : v.status === "over");
     if (nav.hidden) return;
     const kids = [];
+    const solo = mine && v.players.length === 1 && !v.setter;  // (a set word's setter is watching: theirs to settle, not a new game)
     if (v.next || v.rematch) picking = false;  // (so a withdrawn proposal leaves just "rematch")
     if (v.next) {
       // a ?round page, staying on this round: the rematch is made, and in its lobby you ready up as ever
@@ -1702,18 +1713,18 @@ function duelPage(id) {
       // you proposed it: the picker stays as you left it, with your pick lit, and the vote after it
       const r = v.rematch;
       const on = r.mode === "random" ? "random" : !r.puzzle || r.puzzle === today ? "today" : "archive";
-      kids.push(picker(v, r.collab, on, r.puzzle, vote(v, r.asks, { action: "rematch", label: "rematch", asking: "rematch proposed", wants: "", voters: v.players })));
+      kids.push(picker(v, r.collab, on, r.puzzle, solo ? [] : vote(v, r.asks, { action: "rematch", label: "rematch", asking: "rematch proposed", wants: "", voters: v.players }), solo));
     } else if (v.rematch && mine) {
       // someone else proposed: a vote of this round's players, like a hint
       const r = v.rematch;
       const what = `${r.collab ? "co-op" : "compete"} rematch${r.mode === "random" ? " on a random word" : !r.puzzle || r.puzzle === today ? " on today’s" : ` on #${r.puzzle}`}`;
       kids.push(...vote(v, r.asks, { action: "rematch", label: "rematch", asking: `said yes to a ${what}`, wants: `a ${what}`, voters: v.players }));
-    } else if (mine && v.players.length > 1 && !picking) {
-      const b = el("button", { class: "lead", type: "button" }, "rematch");
+    } else if ((solo || mine && v.players.length > 1) && !picking) {
+      const b = el("button", { class: "lead", type: "button" }, solo ? "new game" : "rematch");
       b.onclick = () => { picking = true; render(); };
       kids.push(b);
-    } else if (mine && v.players.length > 1) {
-      kids.push(picker(v, nextCollab ?? !!v.collab));  // as this round, unless changed
+    } else if (solo || mine && v.players.length > 1) {
+      kids.push(picker(v, nextCollab ?? !!v.collab, undefined, undefined, [], solo));  // as this round, unless changed
     }
     if (v.status === "over" && v.players.some((p) => p.guesses.some((g) => !g.hint))) {
       const b = el("button", { type: "button", class: "quiet", "aria-expanded": String(chart.open) }, chart.open ? "hide graph" : "graph");
