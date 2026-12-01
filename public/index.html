@@ -1555,7 +1555,7 @@ function duelPage(id) {
       return b;
     };
     const quit = racer && mine.team != null ? [" · ", ...giveUpVote(v)] : [];  // (a round can be given up while paused, so the vote stays)
-    const join = racer && !v.collab && mine.team == null ? [" · ", ...joinForces(v)] : [];
+    const join = racer && !v.collab && mine.team == null && v.players.length > 1 ? [" · ", ...joinForces(v)] : [];
     const kids = !v.paused ? (racer ? ["·", toggle("pause", true), " · ", ...hint(v), ...join, ...quit] : [])
       : [`· ${pausedText(v)}`, racer ? toggle("resume", false) : "", ...quit];
     bar.replaceChildren(...kids);
@@ -1570,20 +1570,20 @@ function duelPage(id) {
       voters: v.players.filter((p) => p.team === t && !p.finish && (!v.voters || v.voters.includes(p.id))) });
   };
 
-  // Racing alone: join forces, with whoever already has (or as the first, for whoever joins next). It's for the
+  // Racing alone: join co-op, with whoever already has (or as the first, for whoever joins next); not with nobody else here. It's for the
   // rest of the round, so it takes a second tap.
   let joinSure = 0;
   function joinForces(v) {
     const team = v.players.filter((p) => p.team === v.openTeam && !p.finish).map((p) => p.name);
     const sure = Date.now() - joinSure < 3000;
-    const b = el("button", { type: "button", title: "share every word with whoever joins forces, for the rest of the round" },
-      sure ? "sure? it’s for the round" : team.length ? "join them" : "join forces");
+    const b = el("button", { type: "button", title: "share every word with whoever joins co-op, for the rest of the round" },
+      sure ? "sure? it’s for the round" : team.length ? "join them" : "join co-op");
     b.onclick = () => {
       if (!sure) { joinSure = Date.now(); render(); return setTimeout(() => view && render(), 3000); }
       joinSure = 0;
       post(`${base}/team`, { player: me }).then(act);
     };
-    return team.length ? [el("span", { class: "ask" }, `${team.join(", ")} joined forces`), b] : [b];
+    return team.length ? [el("span", { class: "ask" }, `${team.join(", ")} joined co-op`), b] : [b];
   }
 
   // It waits only for those the server counts (still racing, heard from lately): one who left doesn't hold it up.
