@@ -5,6 +5,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { Duel, DuelError, tally, AWAY_MS } from "./duel.js";
 import * as semantle from "./semantle.js";
 import * as vectors from "./vectors.js";
+import { chooseHint } from "./hint.js";
 import { feedback, rateLimit } from "./feedback.js";
 
 // What a "random word" duel draws from (scripts/build-words.js): Semantle's archive answers, word -> number,
@@ -179,10 +180,10 @@ async function grantHint(room) {
 async function pickHint(duel, best) {
   // Semantle's own hint, given the best rank among those still racing (about a quarter of the way to the word).
   // Should that fail: a neighbour a third of the way there, by rank.
+  // Either way, not a spelling of the word ("shallowness" for "shallow") while anything else will do.
   const near = await semantle.neighbours(duel.puzzle.secret);
   const theirs = await semantle.hint(duel.puzzle.secret, best).catch(() => null);
-  const target = Math.min(999, best + Math.max(1, Math.ceil((999 - best) / 3)));
-  const pick = near.find((n) => n.word === theirs && n.rank > best) ?? near.filter((n) => n.rank >= target).sort((a, b) => a.rank - b.rank)[0];
+  const pick = chooseHint(near, theirs, best, duel.puzzle.secret);
   if (pick) duel.giveHint(pick.word, pick, Date.now());
   else duel.hintAsks = [];
 }
