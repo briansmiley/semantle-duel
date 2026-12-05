@@ -6,14 +6,15 @@ test("spellings of one word are variants", () => {
   for (const [a, b] of [
     ["shallow", "shallowness"], ["shallow", "shallower"], ["shallowly", "shallow"],
     ["run", "running"], ["happy", "happiness"], ["happy", "unhappy"], ["beauty", "beautiful"],
-    ["conserve", "conservation"], ["Shallow", "SHALLOWNESS"],
+    ["conserve", "conservation"], ["love", "loving"], ["make", "making"], ["use", "usage"],
+    ["Shallow", "SHALLOWNESS"],
   ]) assert.ok(isVariant(a, b), `${a} / ${b}`);
 });
 
 test("words that merely start alike are not", () => {
   for (const [a, b] of [
     ["shallow", "deep"], ["stop", "store"], ["transport", "transfer"], ["understand", "underground"],
-    ["able", "table"], ["art", "start"], ["shallow", "sharp"],
+    ["able", "table"], ["art", "start"], ["shallow", "sharp"], ["care", "carpet"],
   ]) assert.ok(!isVariant(a, b), `${a} / ${b}`);
 });
 
@@ -39,6 +40,12 @@ test("Semantle's hint is skipped when it is a variant, for the nearest other wor
   assert.equal(word(chooseHint(near, null, 500, "shallow")), "murky");
   // best 950: target 967; only deep is past it and not a variant
   assert.equal(word(chooseHint(near, "shallowness", 950, "shallow")), "deep");
+});
+
+test("with only variants past the target, the nearest other word closer than the best", () => {
+  // best 975: target 983; only shallowness (990) is past it, but deep (980) still beats the best
+  assert.equal(word(chooseHint(near, null, 975, "shallow")), "deep");
+  assert.equal(word(chooseHint(near, "shallowness", 975, "shallow")), "deep");
 });
 
 test("a variant only when nothing else qualifies", () => {
