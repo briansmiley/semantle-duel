@@ -449,9 +449,9 @@ export class Duel {
  * have finished: who won is settled then, and so is each pair with a finder in it (whoever hasn't found it yet can
  * only find it later or give up); a pair where neither has found it yet waits until one does. A team that joined
  * forces finds it at one moment, so its members share a place: tied with each other, and each gets the win if it
- * was first (`teamWins` counts those). Co-op rounds are in none of that: they only add to `together`, the words the room has solved
- * as a room. `past` is the rounds that are over, co-op too, for the page's list of them: which round of
- * the room, its word, when it started, who found it first (and `with`, the rest of their team).
+ * was first (`teamWins` counts those). Co-op rounds are in none of that: they only add to `together`, the words
+ * the room has solved as a room. `past` is the rounds that are over, co-op too, for the page's list of them: which
+ * round of the room, its word, when it started, who found it first (and `with`, the rest of their team).
  * @param {Duel[]} rounds in order
  * @returns {{rounds:number, together:number, players:Record<string,{name:string, wins:number, teamWins:number, played:number}>, h2h:Record<string,[number,number]>,
  *   past:{id:string, n:number, number:number|null, secret:string, collab:boolean, start:number, winner:{id:string, name:string, time:number, with:{id:string, name:string}[]}|null}[]}}
