@@ -443,12 +443,14 @@ export class Duel {
 }
 
 /**
- * A room's record over its finished rounds: each player's wins (found it first) and rounds played,
+ * A room's record over its rounds: each player's wins (found it first) and rounds played,
  * and for each pair who played the same round, who placed higher (finding it beats giving up; a faster
- * find beats a slower one; both giving up counts for neither). A team that joined forces finds it at one
- * moment, so its members share a place: tied with each other, and each gets the win if it was first (`teamWins`
- * counts those). Co-op rounds are in none of that: they only add to `together`, the words the room has solved
- * as a room. `past` is those finished rounds themselves, co-op too, for the page's list of them: which round of
+ * find beats a slower one; both giving up counts for neither). A race counts from its first find, before the rest
+ * have finished: who won is settled then, and so is each pair with a finder in it (whoever hasn't found it yet can
+ * only find it later or give up); a pair where neither has found it yet waits until one does. A team that joined
+ * forces finds it at one moment, so its members share a place: tied with each other, and each gets the win if it
+ * was first (`teamWins` counts those). Co-op rounds are in none of that: they only add to `together`, the words the room has solved
+ * as a room. `past` is the rounds that are over, co-op too, for the page's list of them: which round of
  * the room, its word, when it started, who found it first (and `with`, the rest of their team).
  * @param {Duel[]} rounds in order
  * @returns {{rounds:number, together:number, players:Record<string,{name:string, wins:number, teamWins:number, played:number}>, h2h:Record<string,[number,number]>,
@@ -459,13 +461,15 @@ export function tally(rounds, now) {
   const players = Object.create(null), h2h = Object.create(null), past = [];  // keyed by player ids, so "__proto__" is just a key
   let n = 0, together = 0;
   for (const [i, d] of rounds.entries()) {
-    if (d.status(now) !== "over") continue;  // (so a round still running never gives its word to `past`)
+    const over = d.status(now) === "over";
     const ps = [...d.players.values()];
     const found = ps.filter((p) => p.finish?.found).sort((a, b) => a.finish.at - b.finish.at);
+    if (!over && !found.length) continue;
     // the first find: whoever made it, with the rest of their team (a co-op room's is everyone)
     const finder = found[0] && (d.teammates(found[0]).find((p) => p.guesses.some((g) => g.word === d.puzzle.secret)) ?? found[0]);
     const firsts = found.filter((p) => p.finish.at === found[0].finish.at);
-    past.push({ id: d.id, n: i + 1, number: d.puzzle.number, secret: d.puzzle.secret, collab: d.collab, start: d.startsAt,
+    // (only once it's over: a round still running never gives its word away)
+    if (over) past.push({ id: d.id, n: i + 1, number: d.puzzle.number, secret: d.puzzle.secret, collab: d.collab, start: d.startsAt,
       winner: finder ? { id: finder.id, name: finder.name, time: d.elapsed(finder.finish.at),
         with: d.collab ? [] : d.teammates(finder).filter((p) => p !== finder).map((p) => ({ id: p.id, name: p.name })) } : null });
     if (d.collab) {
@@ -482,7 +486,8 @@ export function tally(rounds, now) {
       players[p.id].wins++;
       if (d.teammates(p).length > 1) players[p.id].teamWins++;
     }
-    // finding it at the same moment (a team does) is the same place
+    // finding it at the same moment (a team does) is the same place; not yet found (still racing, or gave up) is last,
+    // so a pair with no finder in it is level, which leaves it out
     const place = (p) => (p.finish?.found ? found.findIndex((q) => q.finish.at === p.finish.at) : Infinity);
     for (const a of ps) for (const b of ps) {
       if (a.id >= b.id || place(a) === place(b)) continue;

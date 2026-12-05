@@ -135,6 +135,31 @@ test("a race nobody teamed up in keeps its record", () => {
   assert.deepEqual(r.past[0].winner.with, []);
 });
 
+test("the record counts a race from its first find, while the rest still race, but keeps its word out of `past`", () => {
+  const { d, at } = race();
+  d.guess("a", "pear", S, at());
+  let r = tally([d], at());
+  assert.equal(r.rounds, 0);  // nobody has found it yet
+  d.guess("b", "apple", WIN, at());
+  d.giveUp("c", at());
+  assert.equal(d.status(at()), "playing");  // a is still racing
+  r = tally([d], at());
+  assert.equal(r.rounds, 1);
+  assert.equal(r.players.b.wins, 1);
+  assert.deepEqual([r.players.a.played, r.players.b.played, r.players.c.played], [1, 1, 1]);
+  assert.deepEqual(r.h2h["a|b"], [0, 1]);  // the finder beats whoever hasn't found it yet
+  assert.deepEqual(r.h2h["b|c"], [1, 0]);
+  assert.equal(r.h2h["a|c"], undefined);  // undecided until a finds it or gives up
+  assert.deepEqual(r.past, []);
+  d.guess("a", "apple", WIN, at());
+  r = tally([d], at());
+  assert.equal(r.rounds, 1);
+  assert.equal(r.players.b.wins, 1);
+  assert.deepEqual(r.h2h["a|b"], [0, 1]);
+  assert.deepEqual(r.h2h["a|c"], [1, 0]);
+  assert.equal(r.past[0].secret, "apple");
+});
+
 test("alone in the lobby, a player can start solo; it plays as plain Semantle and others can still sit in", () => {
   let t = 1000;
   const d = new Duel("d1", { number: null, secret: "apple" }, t);

@@ -1637,11 +1637,11 @@ function duelPage(id) {
   }
 
   // The room's record so far, between rounds and once you've finished: wins, and how you stand against each other player.
-  let book = null, booked = null;  // the tally, and the duel and status it was fetched for
+  let book = null, booked = null;  // the tally, and the duel, status and number of finds it was fetched for
   let roundsOpen = false;  // its list of the room's earlier rounds, open
   function record(v, mine) {
     const box = $("#tally");
-    const when = `${v.id}:${v.status}`;
+    const when = `${v.id}:${v.status}:${v.players.filter((p) => p.finish?.found).length}`;  // a race counts from its first find
     if (booked !== when) {
       booked = when;
       fetch(`${base}/tally`).then((r) => r.json()).then((t) => { book = t; if (view) record(view, view.players.find((p) => p.id === me)); }).catch(() => {});
