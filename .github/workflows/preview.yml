@@ -1,6 +1,6 @@
 # A pull request into staging -> its own app, https://semantle-duel-pr-<number>.fly.dev, with an empty volume of its
 # own. Each push deploys the merge of the PR into staging; closing the PR destroys the app. It gets no secrets: no
-# Linear, Discord or Claude keys, so feedback sent from a preview is only kept on its volume. PRs from forks get none:
+# Plane, Discord or Claude keys, so feedback sent from a preview is only kept on its volume. PRs from forks get none:
 # they are not given the token.
 name: Preview
 

@@ -5,10 +5,10 @@
 // - FEEDBACK_WEBHOOK: a Discord webhook URL; the report is posted to its channel, the screenshot attached. The
 //   post's id is kept (in the file, and as a `**Discord:**` line on the issue): it is where the auto-fanout (kept
 //   outside this repo) opens a thread once a PR for it is ready.
-// - LINEAR_API_KEY (a personal API key): an issue is filed in LINEAR_TEAM (a team key, default SMI), in
-//   LINEAR_PROJECT (by name, default "Semantle Duel") if it exists, labelled Bug or Feature and `auto` (each made
-//   if the team has none of that name); the screenshot goes up to Linear's storage and into the description. It's
-//   assigned to LINEAR_ASSIGNEE (an email) if set, else to the API key's owner. `auto` hands the issue to the
+// - PLANE_API_KEY, with PLANE_URL (where Plane is) and PLANE_WORKSPACE (its slug): an issue is filed in PLANE_PROJECT
+//   (its identifier, default SMI), in PLANE_MODULE (by name, default "Semantle Duel"), labelled Bug or Feature and
+//   `auto` (labels and module have to be there already; one that isn't is left out); the screenshot goes up to Plane's
+//   storage and into the description. It's assigned to PLANE_ASSIGNEE (an email) if set. `auto` hands the issue to the
 //   auto-fanout, which implements it and decides how many it takes on at once (of everyone's, and of one sender's).
 //   A sender is the player id, written on the issue hashed (`**Sender:**`).
 // - ANTHROPIC_API_KEY (optional, alongside either): Claude Haiku titles each report and judges how much it matters
@@ -22,7 +22,7 @@ import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
 
 export const MAX_TEXT = 2000;
 const RATE_MAX = 6, RATE_WINDOW_MS = 60_000; // per address
-const PATIENCE_MS = 10_000; // per call out to Discord, Linear or Claude
+const PATIENCE_MS = 10_000; // per call out to Discord, Plane or Claude
 const TITLE_MAX = 80;
 // Screenshots kept on the volume, in all. Past this a report is kept without its picture (it's still passed on):
 // duels are saved on the same volume, and a full disk would stop those.
@@ -41,6 +41,11 @@ const clip = (s, max) => {
 const line = (v, max) => String(v ?? "").replace(/[\s\u0085]+/g, " ").slice(0, max);
 /** Who sent a report, as the auto-fanout counts them: their player id, hashed (the issue says it, and must not give the id). */
 const senderKey = (player) => createHash("sha256").update(player ? `player:${player}` : "nobody").digest("hex").slice(0, 16);
+
+const escaped = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** The server's own lines at the foot of an issue. The auto-fanout reads them back: each has to start its own. */
+const ownLines = (said) => `<p>${said.map(([name, value]) => `<strong>${name}:</strong> ${escaped(value)}`).join("<br>")}</p>`;
+const PRIORITY = { 2: "high", 3: "medium", 4: "low" }; // Plane's names
 
 const HEADING_SCHEMA = { type: "object", properties: { title: { type: "string" }, priority: { type: "integer", enum: [2, 3, 4] } }, required: ["title", "priority"], additionalProperties: false };
 
@@ -64,7 +69,9 @@ export function rateLimit(max, windowMs) {
 
 export function feedback({ dir, env = process.env }) {
   const webhook = env.FEEDBACK_WEBHOOK || null;
-  const linear = env.LINEAR_API_KEY ? { key: env.LINEAR_API_KEY, team: env.LINEAR_TEAM || "SMI", project: env.LINEAR_PROJECT || "Semantle Duel", assignee: env.LINEAR_ASSIGNEE || null } : null;
+  const plane = env.PLANE_API_KEY && env.PLANE_URL && env.PLANE_WORKSPACE
+    ? { url: env.PLANE_URL.replace(/\/+$/, ""), key: env.PLANE_API_KEY, workspace: env.PLANE_WORKSPACE, project: env.PLANE_PROJECT || "SMI", module: env.PLANE_MODULE || "Semantle Duel", assignee: env.PLANE_ASSIGNEE || null }
+    : null;
   const claude = env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: PATIENCE_MS, maxRetries: 0 }) : null;
   const ready = mkdir(dir, { recursive: true });
   let kept = ready.then(async () => {  // bytes of screenshots on the volume so far
@@ -113,76 +120,75 @@ export function feedback({ dir, env = process.env }) {
     }
   };
 
-  // ---- Linear
-  const gql = async (query, variables) => {
-    const res = await call("https://api.linear.app/graphql", { method: "POST", headers: { "content-type": "application/json", authorization: linear.key }, body: JSON.stringify({ query, variables }) });
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body?.data || body.errors?.length) throw new Error(`Linear: ${body?.errors?.[0]?.message ?? res.status}`);
-    return body.data;
+  // ---- Plane
+  /** One call to Plane's API: its answer, or an error. (409: what was to be made is there already; the answer has its id.) */
+  const api = async (method, path, body) => {
+    const res = await call(`${plane.url}/api/v1/workspaces/${plane.workspace}/${path}`, { method, headers: { "content-type": "application/json", "x-api-key": plane.key }, ...(body && { body: JSON.stringify(body) }) });
+    if (!res.ok && res.status !== 409) throw new Error(`Plane: ${method} ${path} answered ${res.status}`);
+    return res.status === 204 ? null : res.json();
   };
-  let where = null; // Promise<{teamId, projectId, labels: {bug, idea, auto}}>, looked up once
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  let where = null; // Promise<{project, labels, module, assignee}>, looked up once
   const lookup = () => (where ??= (async () => {
-    const d = await gql(
-      `query($key: String!, $project: String!, $email: String!, $byEmail: Boolean!) {
-        viewer { id }
-        users(filter: { email: { eqIgnoreCase: $email } }, first: 1) @include(if: $byEmail) { nodes { id } }
-        teams(filter: { key: { eq: $key } }, first: 1) { nodes { id } }
-        projects(filter: { name: { eqIgnoreCase: $project } }, first: 1) { nodes { id } }
-        issueLabels(filter: { or: [{ name: { eqIgnoreCase: "Bug" } }, { name: { eqIgnoreCase: "Feature" } }, { name: { eqIgnoreCase: "auto" } }] }, first: 50) { nodes { id name isGroup team { key } } }
-      }`,
-      { key: linear.team.toUpperCase(), project: linear.project, email: linear.assignee ?? "", byEmail: !!linear.assignee },
-    );
-    const teamId = d.teams.nodes[0]?.id;
-    if (!teamId) throw new Error(`Linear: no team ${linear.team}`);
-    const label = async (name, color) => {
-      const fits = d.issueLabels.nodes.filter((l) => !l.isGroup && l.name.toLowerCase() === name.toLowerCase() && (!l.team || l.team.key === linear.team.toUpperCase()));
-      const has = fits.find((l) => l.team) ?? fits[0]; // a team's own label wins over a workspace-wide one of the same name
-      if (has) return has.id;
-      const made = await gql(`mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { issueLabel { id } } }`, { input: { name, color, teamId } });
-      return made.issueLabelCreate.issueLabel.id;
-    };
-    const assigneeId = linear.assignee ? d.users?.nodes[0]?.id : d.viewer?.id;
-    const labels = { bug: await label("Bug", "#d4471f"), idea: await label("Feature", "#d98b2b"), auto: await label("auto", "#5e6ad2") };
-    return { teamId, projectId: d.projects.nodes[0]?.id, assigneeId, labels };
+    const id = (await api("GET", "projects/?per_page=100")).results.find((p) => same(p.identifier, plane.project))?.id;
+    if (!id) throw new Error(`Plane: no project ${plane.project}`);
+    const project = `projects/${id}`;
+    const [labels, modules, members] = await Promise.all([
+      api("GET", `${project}/labels/?per_page=100`),
+      api("GET", `${project}/modules/?per_page=100`),
+      plane.assignee ? api("GET", `${project}/members/`) : [],
+    ]);
+    const module = modules.results.find((m) => same(m.name, plane.module))?.id;
+    const assignee = members.find((m) => same(m.email, plane.assignee))?.id;
+    if (!module) console.error(`feedback: Plane has no module "${plane.module}"; issues are filed without it`);
+    if (plane.assignee && !assignee) console.error("feedback: PLANE_ASSIGNEE is not a member of the Plane project; issues are filed without it");
+    return { id, project, labels: new Map(labels.results.map((l) => [l.name.toLowerCase(), l.id])), module, assignee };
   })().catch((e) => ((where = null), Promise.reject(e))));
 
-  // The screenshot into Linear's own storage, as markdown for the description; "" if there's none or it fails.
-  const linearImage = async (r, image) => {
+  // The screenshot into Plane's own storage, as HTML for the description; "" if there's none or it fails.
+  const planeImage = async (r, image, projectId) => {
     if (!image) return "";
     try {
-      const d = await gql(
-        `mutation($type: String!, $name: String!, $size: Int!) { fileUpload(contentType: $type, filename: $name, size: $size) { uploadFile { uploadUrl assetUrl headers { key value } } } }`,
-        { type: "image/jpeg", name: `feedback-${r.id}.jpg`, size: image.length },
-      );
-      const f = d.fileUpload.uploadFile;
-      const res = await call(f.uploadUrl, { method: "PUT", headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000", ...Object.fromEntries(f.headers.map((h) => [h.key, h.value])) }, body: image });
-      if (!res.ok) throw new Error(`upload: ${res.status}`);
-      return `\n\n![screenshot](${f.assetUrl})`;
+      const name = `feedback-${r.id}.jpg`, type = "image/jpeg";
+      const up = await api("POST", "assets/", { name, type, size: image.length, project_id: projectId });
+      const form = new FormData();
+      for (const [k, v] of Object.entries(up.upload_data.fields)) form.append(k, v);
+      form.append("file", new Blob([image], { type }), name); // last: storage reads no field after it
+      const res = await call(up.upload_data.url, { method: "POST", body: form });
+      if (!res.ok) throw new Error(`upload answered ${res.status}`);
+      await api("PATCH", `assets/${up.asset_id}/`, { is_uploaded: true });
+      return `<image-component src="${up.asset_id}" id="${up.asset_id}" status="uploaded"></image-component>`;
     } catch (e) {
-      console.error("feedback", r.id, "screenshot to Linear:", e.message);
+      console.error("feedback", r.id, "screenshot to Plane:", e.message);
       return "";
     }
   };
 
-  const toLinear = async (r, heading, image) => {
-    const [{ teamId, projectId, assigneeId, labels }, { title, priority }] = await Promise.all([lookup(), heading]);
-    const picture = await linearImage(r, image);
-    const sender = senderKey(r.player);
+  const toPlane = async (r, heading, image) => {
+    const [{ id: projectId, project, labels, module, assignee }, { title, priority }] = await Promise.all([lookup(), heading]);
+    const picture = await planeImage(r, image, projectId);
     // the server's own lines, last; the Discord post's joins them once it's made (notePost)
-    const description = `${describe(r, "markdown")}${picture}\n\n**Report:** ${r.id}  \n**Sender:** ${sender}`;
-    const input = { teamId, title: `[FEEDBACK] ${title}`, description };
-    if (priority) input.priority = priority;
-    if (projectId) input.projectId = projectId;
-    if (assigneeId) input.assigneeId = assigneeId;
-    input.labelIds = [labels[r.kind], labels.auto];
-    const d = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { id identifier url } } }`, { input });
-    return { ...d.issueCreate.issue, description };
+    const described = `${describe(r, "html")}${picture}`, own = [["Report", r.id], ["Sender", senderKey(r.player)]];
+    const ids = [r.kind === "bug" ? "Bug" : "Feature", "auto"].flatMap((name) => {
+      const has = labels.get(name.toLowerCase());
+      if (!has) console.error(`feedback ${r.id}: Plane has no label "${name}"; filed without it`);
+      return has ? [has] : [];
+    });
+    const made = await api("POST", `${project}/work-items/`, {
+      name: `[FEEDBACK] ${title}`, description_html: described + ownLines(own), labels: ids,
+      ...(assignee && { assignees: [assignee] }), ...(priority && { priority: PRIORITY[priority] }),
+      external_source: "semantle-duel", external_id: r.id,
+    });
+    const path = `${project}/work-items/${made.id}/`;
+    // (filed, whatever comes of this: the issue is there without its module)
+    if (module) await api("POST", `${project}/modules/${module}/module-issues/`, { issues: [made.id] }).catch((e) => console.error("feedback", r.id, e.message));
+    const identifier = `${plane.project.toUpperCase()}-${made.sequence_id ?? (await api("GET", path)).sequence_id}`;
+    return { path, identifier, url: `${plane.url}/${plane.workspace}/browse/${identifier}/`, described, own };
   };
 
   // The post's id is only known once it's made, after the issue (so that the post can link it): the description is
-  // filed again, from the text it was filed with, with the Discord line last.
-  const notePost = (issue, post) =>
-    gql(`mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }`, { id: issue.id, input: { description: `${issue.description}  \n**Discord:** ${post}` } });
+  // filed again, from what it was filed with, with the Discord line last.
+  const notePost = (issue, post) => api("PATCH", issue.path, { description_html: issue.described + ownLines([...issue.own, ["Discord", post]]) });
 
   // ---- Discord
   const toDiscord = async (r, { title }, issue, image) => {
@@ -196,7 +202,7 @@ export function feedback({ dir, env = process.env }) {
           fields: [
             ...(r.name ? [{ name: "From", value: r.name, inline: true }] : []),
             ...(r.context.duel ? [{ name: "Duel", value: [r.context.room !== r.context.duel && `room ${r.context.room}`, `round ${r.context.duel}`, r.context.number && `#${r.context.number}`, r.context.status].filter(Boolean).join(" · "), inline: true }] : []),
-            ...(issue ? [{ name: "Linear", value: `[${issue.identifier}](${issue.url})`, inline: true }] : []),
+            ...(issue ? [{ name: "Plane", value: `[${issue.identifier}](${issue.url})`, inline: true }] : []),
             { name: "Where", value: "```\n" + describe(r, "plain").slice(0, 1000) + "\n```" },
           ],
           ...(image ? { image: { url: "attachment://screenshot.jpg" } } : {}),
@@ -220,12 +226,12 @@ export function feedback({ dir, env = process.env }) {
   };
 
   const pass = async (r, image) => {
-    const heading = head(r); // asked for while Linear is looked up
-    const issue = linear ? await toLinear(r, heading, image).catch((e) => (console.error("feedback", r.id, e.message), null)) : null;
+    const heading = head(r); // asked for while Plane is looked up
+    const issue = plane ? await toPlane(r, heading, image).catch((e) => (console.error("feedback", r.id, e.message), null)) : null;
     const named = await heading;
     const discord = webhook ? await toDiscord(r, named, issue, image).catch((e) => (console.error("feedback", r.id, e.message), false)) : null;
     if (issue && discord) await notePost(issue, discord).catch((e) => console.error("feedback", r.id, "noting the post on the issue:", e.message));
-    await keep({ ...r, heading: named, sent: { linear: issue && { identifier: issue.identifier, url: issue.url }, discord } }).catch((e) => console.error("feedback", r.id, e));
+    await keep({ ...r, heading: named, sent: { plane: issue && { identifier: issue.identifier, url: issue.url }, discord } }).catch((e) => console.error("feedback", r.id, e));
   };
 
   /** Handle a POST /feedback body. Returns [status, json]. */
@@ -233,7 +239,7 @@ export function feedback({ dir, env = process.env }) {
     if (!allow(address, now)) return [429, { error: "that's a lot of reports; try again in a minute" }];
 
     // Only the text keeps its lines, each ended by a newline alone, and the issue quotes each one (describe): so
-    // nothing sent can start a line of the issue's own and pass for the server's lines at its foot.
+    // nothing sent (it's escaped, too) can start a line of the issue's own and pass for the server's lines at its foot.
     const text = String(msg.text ?? "").replace(BREAKS, "\n").trim().slice(0, MAX_TEXT);
     if (!text) return [400, { error: "say what happened" }];
     const c = typeof msg.context === "object" && msg.context ? msg.context : {};
@@ -281,5 +287,5 @@ function describe(r, style) {
     ...c.errors.map((e) => `error: ${e}`),
     style === "plain" && `report: ${r.id}`, // (the issue says it on its own **Report:** line)
   ].filter(Boolean);
-  return style === "markdown" ? `${r.text.split("\n").map((l) => `> ${l}`).join("\n")}\n\n---\n\n${lines.map((l) => `- ${l}`).join("\n")}` : lines.join("\n");
+  return style === "html" ? `<blockquote><p>${r.text.split("\n").map(escaped).join("<br>")}</p></blockquote><hr><ul>${lines.map((l) => `<li><p>${escaped(l)}</p></li>`).join("")}</ul>` : lines.join("\n");
 }
