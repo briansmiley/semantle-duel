@@ -9,10 +9,10 @@ Claude Haiku. Rebuild it with `node --env-file=.env scripts/build-words.js` (nee
 
 ## Workflow
 
-- Work comes from Linear, team **SMI**, project **Semantle Duel** (in-app feedback lands there as `[FEEDBACK] …`).
-- One branch and PR per issue, named after the issue: use Linear's branch name (`briantsmiley42/smi-123-…`).
+- Work comes from Plane (https://todos.trading.camp), project **SMI**, module **Semantle Duel** (in-app feedback lands there as `[FEEDBACK] …`).
+- One branch and PR per issue, named after the issue (`briantsmiley42/smi-123-…`).
 - Commit subjects and PR titles start with the issue ID in brackets, as in Nertz: `[SMI-123] What changed`.
-  Linear's GitHub integration links them and marks the issue done on merge.
+  The ID is how the issue goes to Done once the PR merges (auto-fanout looks every 10 minutes).
 - Branch from `origin/staging`; PRs target `staging` (`gh pr create --base staging`). Never merge to `main` directly.
 - Don't merge unless asked.
 - Each open PR gets its own preview, `semantle-duel-pr-N.fly.dev`, with an empty volume and no feedback keys; a
