@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f3ec">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15140f">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Semantle Duel">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <title>semantle duel</title>
 <!-- the "s" of the title, traced from Georgia so it looks the same where Georgia isn't installed -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-130 -1065 1141 1141'><path fill='%23d4471f' transform='scale(1 -1)' d='M723 483Q764 447 786 400Q808 353 808 285Q808 148 705.5 61Q603 -26 440 -26Q354 -26 281.5 5Q209 36 178 62L158 -3H83L73 340H142Q150 301 176 249Q202 197 239 155Q278 111 332.5 81Q387 51 455 51Q551 51 603 94.5Q655 138 655 219Q655 261 638.5 291.5Q622 322 590 345Q557 368 509 386.5Q461 405 402 423Q355 437 297.5 461.5Q240 486 199 519Q155 554 127 605Q99 656 99 725Q99 846 189 930Q279 1014 430 1014Q488 1014 548.5 999Q609 984 647 963L670 1015H742L757 698H688Q667 804 597.5 870.5Q528 937 428 937Q346 937 299 896Q252 855 252 797Q252 752 267.5 722Q283 692 314 671Q344 651 389.5 633.5Q435 616 502 594Q568 573 626.5 545Q685 517 723 483Z'/></svg>">
@@ -22,13 +30,17 @@
   [hidden] { display: none !important; }
   html { font-size: 110%; }  /* everything sized in rem scales with this */
   html, body { margin: 0; background: var(--paper); color: var(--ink); }
-  body { font: 1.125rem/1.35 var(--serif); font-variant-numeric: lining-nums; min-height: 100dvh; }
+  body {
+    font: 1.125rem/1.35 var(--serif); font-variant-numeric: lining-nums; min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
   button, input { font: inherit; color: inherit; }
   button { background: none; border: 0; padding: 0; cursor: pointer; }
   .num { font-variant-numeric: tabular-nums; }
 
   /* home */
-  #home { min-height: calc(100dvh - 2rem); display: grid; place-content: center; gap: 2.5rem; padding: 16px; text-align: center; }
+  body:has(#home:not([hidden])) { display: grid; grid-template-rows: auto 1fr; }
+  #home { display: grid; place-content: center; gap: 2.5rem; padding: 16px; text-align: center; }
   #home h1 { font: 400 clamp(2.4rem, 9vw, 4.5rem)/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; margin: 0; }
   #home h1 i { color: var(--hot); }
   #home h1 { white-space: nowrap; cursor: default; -webkit-tap-highlight-color: transparent; }
@@ -329,17 +341,22 @@
     #board .side.team li .p .bar { display: none; }
   }
 
-  /* feedback */
-  #top { display: flex; align-items: baseline; padding: .7rem 16px 0; max-width: 980px; margin: 0 auto; }
+  /* top bar */
+  #top { display: flex; align-items: baseline; padding: .7rem 16px 0; width: 100%; max-width: 980px; margin: 0 auto; }
   #top #bug { margin-left: auto; }
   #top .logo { font: 400 1.6rem/1 Georgia, "Times New Roman", serif; letter-spacing: -.02em; color: inherit; text-decoration: none; }
   #top .logo i { color: var(--hot); }
   @media (max-width: 380px) { #top .logo { font-size: 1.35rem; } }
   #top button { color: var(--faint); font-size: 1.15rem; font-style: italic; border-bottom: 1px dotted var(--faint); }
+  #installHelp { background: var(--paper); color: var(--ink); border: 1px solid var(--rule); width: min(20rem, 90vw); padding: 1.3rem; }
+  #installHelp p { margin: 0 0 1rem; }
+  #installHelp button { display: block; margin-left: auto; color: var(--hot); }
+
+  /* feedback */
   #report { border: 0; padding: 0; background: transparent; color: var(--ink); max-width: none; max-height: none; }
   /* open, it covers the visible area (the --vv-* are set from visualViewport while it's open) and centres the form there */
   #report[open] { display: grid; overflow: auto; margin: 0; inset: var(--vv-top, 0px) auto auto var(--vv-left, 0px); width: var(--vv-w, 100%); height: var(--vv-h, 100dvh); }
-  #report::backdrop { background: color-mix(in srgb, var(--paper) 55%, transparent); backdrop-filter: blur(3px); }
+  dialog::backdrop { background: color-mix(in srgb, var(--paper) 55%, transparent); backdrop-filter: blur(3px); }
   #report form { background: var(--paper); border: 1px solid var(--rule); box-shadow: 0 10px 40px rgb(0 0 0 / .18); width: min(30rem, calc(var(--vv-w, 100vw) - 32px)); margin: auto; padding: 1.3rem 1.3rem 1.1rem; display: grid; gap: .9rem; }
   #report h2 { font: 400 1.35rem/1.1 var(--serif); margin: 0; display: flex; gap: .9rem; align-items: baseline; }
   #report h2 button { color: var(--faint); border-bottom: 1.5px solid transparent; }
@@ -384,7 +401,14 @@
 </head>
 <body>
 
-<div id="top"><a href="/" class="logo" title="home" hidden>semantle <i>duel</i></a><button type="button" id="bug">feedback</button></div>
+<div id="top">
+  <a href="/" class="logo" title="home" hidden>semantle <i>duel</i></a>
+  <button type="button" id="install" hidden>install</button>
+  <button type="button" id="bug">feedback</button>
+</div>
+<dialog id="installHelp" aria-label="Install Semantle Duel">
+  <form method="dialog"><p></p><button>got it</button></form>
+</dialog>
 <p id="oops" role="alert" hidden></p>
 
 <main id="home" hidden>
@@ -460,6 +484,34 @@ const me = kept("sd-player", () => crypto.randomUUID?.() ?? hex());
 const myKey = kept("sd-key", hex);  // private, unlike `me`: what lets the server know a request is really from us
 const path = location.pathname.split("/").filter(Boolean);
 const pinned = new URLSearchParams(location.search).has("round");  // a duel page opened with ?round: just that round
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+// The browser may offer a one-use install prompt. On iOS and elsewhere without one, show the steps.
+function offerInstall() {
+  if (navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches) return;
+  const button = $("#install");
+  button.hidden = false;
+  let offer;
+  addEventListener("beforeinstallprompt", (e) => { offer = e; });
+  addEventListener("appinstalled", () => { button.hidden = true; $("#installHelp").close(); });
+  button.onclick = async () => {
+    if (offer) {
+      const prompt = offer;
+      offer = null;
+      try { await prompt.prompt(); return; } catch {}  // the browser may have used it already
+    }
+    const ua = navigator.userAgent;
+    $("#installHelp p").textContent =
+      /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+        ? "In Safari, tap Share → Add to Home Screen, then tap Add."
+      : /Android/.test(ua) ? "In Chrome, open the ⋮ menu and choose Add to Home screen → Install."
+      : /Chrome\//.test(ua) ? "Choose Install from your browser’s menu. Look under Save and share or Apps."
+      : /Macintosh/.test(ua) ? "In Safari, choose File → Add to Dock."
+      : "Open this page in Chrome or Edge and choose Install from the browser menu.";
+    $("#installHelp").showModal();
+  };
+}
 
 // Never throws: a dropped or stalled request comes back as { ok: false } after 15s at most.
 async function post(url, data) {
@@ -1077,6 +1129,7 @@ if (path[0] === "d") { $("#top .logo").hidden = false; openDuel(path[1]); }  // 
 else if (path[0] === "archive") archivePage();
 else {
   $("#home").hidden = false;
+  offerInstall();
   rollTitle();
   $("#home h1").onclick = rollTitle;
   // what this browser remembers straight away; then, once we know where each room is now, merged and live
