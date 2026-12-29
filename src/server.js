@@ -16,6 +16,13 @@ const DRAW = [...Object.keys(WORDS.archive), ...WORDS.extra];
 const PORT = Number(process.env.PORT ?? 8080);
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PAGE = new URL("../public/index.html", import.meta.url);
+const assets = new Map([
+  ["/manifest.webmanifest", "application/manifest+json"],
+  ["/icon-180.png", "image/png"],
+  ["/icon-192.png", "image/png"],
+  ["/icon-512.png", "image/png"],
+  ["/sw.js", "text/javascript; charset=utf-8"],
+]);
 const DATA = process.env.DATA_DIR ?? new URL("../data", import.meta.url).pathname;
 await mkdir(DATA, { recursive: true });
 
@@ -274,6 +281,12 @@ async function handle(req, res) {
   const key = String(req.headers["x-player-key"] ?? url.searchParams.get("key") ?? "");  // (an event stream can't send headers)
 
   if (read && url.pathname === "/today") return json(res, 200, { number: semantle.todaysNumber() });
+
+  if (read && assets.has(url.pathname)) {
+    const file = await readFile(new URL("." + url.pathname, PAGE));
+    res.writeHead(200, { "content-type": assets.get(url.pathname) });
+    return res.end(file);
+  }
 
   if (read && (parts.length === 0 || url.pathname === "/archive" || (parts[0] === "d" && parts.length === 2))) {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
